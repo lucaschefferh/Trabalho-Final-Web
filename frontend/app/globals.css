@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/*
+ * Design system do UI Kit "Langus Burgers" (docs/design-kit/langus-burgers).
+ * As CORES são exatas: lidas dos atributos fill/stroke dos SVG (os textos viraram contornos,
+ * então fonte e medidas foram obtidas por comparação visual com as páginas renderizadas).
+ */
+@theme {
+  /* Superfícies (do mais claro ao mais escuro) */
+  --color-paper: #FCF9F2;        /* fundo da página */
+  --color-sand: #F6F3EC;         /* seções alternadas, campos, caixas internas */
+  --color-sand-2: #F1EEE7;       /* faixa de status, chips */
+  --color-sand-3: #EBE8E1;       /* botão secundário, chips ativos */
+  --color-sand-4: #E5E2DB;
+  --color-charcoal: #1E1B18;     /* seleção escura (cartões marcados), selos */
+
+  /* Texto */
+  --color-ink: #1C1C18;
+  --color-ink-soft: #58413D;     /* parágrafos */
+  --color-muted: #8C716C;        /* legendas, placeholders */
+
+  /* Marca */
+  --color-brand: #A83223;        /* vermelho-tijolo: ação primária, preços, destaque */
+  --color-brand-dark: #8C2A1D;   /* hover */
+  --color-brand-soft: #FFDAD4;   /* fundos suaves da marca */
+  --color-line: #E0BFBA;         /* contornos */
+
+  /* Verde (disponibilidade, vegetariano, "aberto") */
+  --color-leaf: #296749;
+  --color-leaf-soft: #B0F1CB;
+  --color-leaf-deep: #0D5135;
+
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  --radius-card: 24px;     /* cartões de produto e painéis */
+  --radius-panel: 32px;    /* cartão em destaque do hero */
+  --shadow-card: 0 1px 2px rgb(28 28 24 / 0.04), 0 8px 24px rgb(28 28 24 / 0.05);
+}
+
+@layer base {
+  html { font-family: var(--font-sans); scroll-behavior: smooth; scroll-padding-top: 6rem; }
+  body { @apply bg-paper text-ink antialiased; }
+  h1, h2, h3, h4 { @apply font-bold leading-tight tracking-[-0.02em]; }
+  a { @apply text-brand; }
+  button { @apply cursor-pointer; }
+  input, select, textarea { @apply w-full rounded-xl border border-transparent bg-sand px-4 py-3 text-base text-ink outline-none placeholder:text-muted/80 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
+
+  /* Seleção: caixa/círculo com contorno; marcado = vermelho (checkbox com "check", radio com miolo) */
+  input[type='checkbox'], input[type='radio'] { @apply h-5 w-5 shrink-0 cursor-pointer appearance-none border-2 border-muted bg-white p-0 transition; }
+  input[type='checkbox'] { @apply rounded-[5px]; }
+  input[type='radio'] { @apply rounded-full; }
+  input[type='radio']:checked { border-color: var(--color-brand); background: radial-gradient(circle, var(--color-brand) 44%, #fff 48%); }
+  input[type='checkbox']:checked { border-color: var(--color-brand); background: var(--color-brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 85% no-repeat; }
+}
+
+@layer components {
+  /* Botões: pílula. Primário vermelho, secundário areia, branco com contorno */
+  .btn { @apply inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-brand px-7 text-[15px] font-semibold text-white no-underline transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-soft { @apply inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-sand-3 px-7 text-[15px] font-semibold text-ink no-underline transition hover:bg-sand-4 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-white { @apply inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-4 text-sm font-semibold text-ink no-underline shadow-sm transition hover:bg-sand disabled:opacity-50; }
+  .btn-sm { @apply !h-9 !px-4 !text-sm; }
+  .btn-danger { @apply inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full border border-brand bg-white px-7 text-[15px] font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50; }
+  .btn-link { @apply cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand underline-offset-2 hover:underline; }
+
+  /* Painéis brancos */
+  .card { @apply mb-6 rounded-[24px] bg-white p-6 shadow-card; }
+  .panel-inner { @apply rounded-2xl bg-sand p-4; }
+
+  .eyebrow { @apply text-[11px] font-bold uppercase tracking-[0.1em] text-brand; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-ink; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full bg-sand-2 px-3 py-1 text-xs font-semibold text-ink-soft; }
+  .chip-leaf { @apply inline-flex items-center gap-1.5 rounded-full bg-leaf-soft px-3 py-1 text-xs font-semibold text-leaf-deep; }
+  .badge { @apply inline-flex items-center rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-ink shadow-sm; }
+
+  .alert { @apply my-3 rounded-xl px-4 py-3 text-sm; }
+  .alert-error { @apply bg-brand-soft text-brand-dark; }
+  .alert-ok { @apply bg-leaf-soft text-leaf-deep; }
+  .alert-info { @apply bg-sand-3 text-ink; }
+
+  .total-line { @apply flex justify-between py-1 text-[15px] text-ink-soft; }
+  .total-big { @apply mt-3 flex items-baseline justify-between border-t border-sand-4 pt-4 text-xl font-bold text-ink; }
+  .total-big span:last-child { @apply text-2xl text-brand; }
+
+  .round-btn { @apply grid h-7 w-7 place-items-center rounded-full border border-sand-4 bg-white text-ink transition hover:bg-sand disabled:opacity-40; }
+  .icon-btn { @apply grid h-10 w-10 place-items-center rounded-full bg-sand-3 text-ink transition hover:bg-sand-4; }
+}
