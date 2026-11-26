@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-delivery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-delivery}
+      POSTGRES_DB: ${POSTGRES_DB:-delivery}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-delivery}"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      PORT: 3000
+    ports: ["3000:3000"]
+    volumes: ["./backend/src:/app/src"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY: http://backend:3000
+      NEXT_PUBLIC_USE_MOCKS: "false"
+    ports: ["5173:5173"]
+    volumes: ["./frontend/app:/app/app", "./frontend/lib:/app/lib", "./frontend/schemas:/app/schemas", "./frontend/mocks:/app/mocks"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:

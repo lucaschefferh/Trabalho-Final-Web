@@ -1,0 +1,11 @@
+{
+  "name": "delivery-monorepo",
+  "private": true,
+  "scripts": {
+    "dev:front": "pnpm --filter frontend dev",
+    "dev:back": "pnpm --filter backend start:dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint"
+  }
+}
