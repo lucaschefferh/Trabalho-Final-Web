@@ -1,0 +1,66 @@
+import { CouponsService } from '../../src/services/coupons.service.js';
+import { DeliveriesService } from '../../src/services/deliveries.service.js';
+import { KitchenService } from '../../src/services/kitchen.service.js';
+import { StaffService } from '../../src/services/staff.service.js';
+import { fakeDb, order, user } from './fixtures.js';
+
+const lifecycleWith = (m: object, found = order()) =>
+  ({
+    run: (work: (tx: object) => unknown) => work({ m, emit: vi.fn() }),
+    lock: async () => found,
+    transition: vi.fn(),
+  }) as never;
+
+describe('KitchenService', () => {
+  it('não marca como pronto um pedido que não está em preparo', async () => {
+    const service = new KitchenService(
+      {} as never,
+      lifecycleWith({}, order({ status: 'PAGO' })),
+    );
+    await expect(
+      service.act('ready', user({ role: 'COZINHEIRO' }), 'o1'),
+    ).rejects.toThrow(/mudou de situação/);
+  });
+});
+
+describe('DeliveriesService', () => {
+  it('quem perde a disputa pela entrega recebe 409', async () => {
+    const query = {
+      update: () => query,
+      set: () => query,
+      where: () => query,
+      execute: async () => ({ affected: 0 }),
+    };
+    const m = { createQueryBuilder: () => query, existsBy: async () => true };
+    const service = new DeliveriesService({} as never, lifecycleWith(m));
+    await expect(
+      service.accept(user({ role: 'ENTREGADOR' }), 'o1'),
+    ).rejects.toThrow(/outro entregador/);
+  });
+});
+
+describe('CouponsService', () => {
+  it('não exclui cupom já usado', async () => {
+    const m = {
+      findOne: async () => ({ id: 'cp1', used: 1 }),
+      delete: vi.fn(),
+    };
+    await expect(new CouponsService(fakeDb(m)).remove('cp1')).rejects.toThrow(
+      /já foi usado/,
+    );
+    expect(m.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('StaffService', () => {
+  it('o administrador não desativa a si mesmo', async () => {
+    const m = {
+      findOneBy: async () => user({ id: 'u4', role: 'ADMIN' }),
+      update: vi.fn(),
+    };
+    await expect(
+      new StaffService(fakeDb(m)).setActive('u4', 'u4', false),
+    ).rejects.toThrow(/própria conta/);
+    expect(m.update).not.toHaveBeenCalled();
+  });
+});
