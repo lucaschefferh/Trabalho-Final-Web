@@ -12,6 +12,11 @@ services:
       interval: 5s
       retries: 10
 
+  mailhog: # SMTP de demonstração com caixa de entrada na web
+    image: mailhog/mailhog:v1.0.1
+    platform: linux/amd64
+    ports: ["127.0.0.1:8025:8025"]
+
   backend:
     build: ./backend
     env_file: .env
@@ -21,6 +26,7 @@ services:
     volumes: ["./backend/src:/app/src"]
     depends_on:
       postgres: { condition: service_healthy }
+      mailhog: { condition: service_started }
 
   frontend:
     build: ./frontend
@@ -28,7 +34,7 @@ services:
       API_PROXY: http://backend:3000
       NEXT_PUBLIC_USE_MOCKS: "false"
     ports: ["5173:5173"]
-    volumes: ["./frontend/app:/app/app", "./frontend/lib:/app/lib", "./frontend/schemas:/app/schemas", "./frontend/mocks:/app/mocks"]
+    volumes: ["./frontend/app:/app/app", "./frontend/lib:/app/lib", "./frontend/schemas:/app/schemas", "./frontend/mocks:/app/mocks", "./frontend/components:/app/components", "./frontend/hooks:/app/hooks"]
     depends_on: [backend]
 
 volumes:
