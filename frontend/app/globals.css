@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /*
  * Design system do UI Kit "Langus Burgers" (docs/design-kit/langus-burgers).
@@ -29,6 +30,22 @@
   --color-leaf: #296749;
   --color-leaf-soft: #B0F1CB;
   --color-leaf-deep: #0D5135;
+
+  /* Nomes que os componentes do shadcn/ui (components/ui) esperam, apontando para as cores acima.
+     Atenção: no projeto `muted` é a cor de TEXTO das legendas; por isso não se usa `bg-muted`. */
+  --color-background: #FFFFFF;
+  --color-foreground: var(--color-ink);
+  --color-primary: var(--color-brand);
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: var(--color-sand-3);
+  --color-secondary-foreground: var(--color-ink);
+  --color-accent: var(--color-sand-2);
+  --color-accent-foreground: var(--color-ink);
+  --color-muted-foreground: #8C716C;
+  --color-destructive: var(--color-brand);
+  --color-border: var(--color-sand-4);
+  --color-input: var(--color-sand-4);
+  --color-ring: var(--color-brand);
 
   --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
 

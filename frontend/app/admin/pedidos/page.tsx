@@ -7,24 +7,28 @@ import { adminService } from '@/lib/services'
 import type { OrderStatus } from '@/lib/types'
 import { useEventStream } from '@/lib/useEventStream'
 import { ErrorBox, StatusBadge, statusLabel } from '../../_components/ui'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useConfirm } from '../../_providers/confirm'
 
 const STATUSES = Object.keys(statusLabel) as OrderStatus[]
 
 export default function AdminPedidosPage() {
   const qc = useQueryClient()
+  const confirm = useConfirm()
   const [status, setStatus] = useState<OrderStatus | undefined>()
   const q = useQuery({ queryKey: ['admin', 'orders', status], queryFn: () => adminService.orders(status) })
   useEventStream('/events/admin', () => qc.invalidateQueries({ queryKey: ['admin'] }))
   const cancel = useMutation({ mutationFn: adminService.cancelOrder, onSettled: () => qc.invalidateQueries({ queryKey: ['admin'] }) })
-  const pill = (on: boolean) => `h-9 shrink-0 rounded-full px-4 text-sm font-semibold ${on ? 'bg-charcoal text-white' : 'bg-sand-3 text-ink-soft hover:bg-sand-4'}`
 
   return (
     <>
       <h1 className="mb-6 text-4xl lg:text-5xl">Pedidos</h1>
-      <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
-        <button className={pill(!status)} onClick={() => setStatus(undefined)}>Todos</button>
-        {STATUSES.map((s) => <button key={s} className={pill(status === s)} aria-pressed={status === s} onClick={() => setStatus(s)}>{statusLabel[s]}</button>)}
-      </div>
+      {/* Valor vazio = clicaram no filtro já marcado: mantém a escolha. */}
+      <ToggleGroup type="single" size="sm" aria-label="Filtrar por situação" className="mb-6 overflow-x-auto pb-1"
+        value={status ?? 'TODOS'} onValueChange={(v) => v && setStatus(v === 'TODOS' ? undefined : (v as OrderStatus))}>
+        <ToggleGroupItem value="TODOS">Todos</ToggleGroupItem>
+        {STATUSES.map((s) => <ToggleGroupItem key={s} value={s}>{statusLabel[s]}</ToggleGroupItem>)}
+      </ToggleGroup>
       <ErrorBox error={cancel.error} />
       {q.isPending && <p className="py-16 text-center text-muted">Carregando…</p>}
       {q.isSuccess && q.data.length === 0 && <div className="card !p-12 text-center text-muted">Nenhum pedido{status ? ` ${statusLabel[status].toLowerCase()}` : ''}.</div>}
@@ -44,7 +48,7 @@ export default function AdminPedidosPage() {
               {open && (
                 <div className="mt-4 border-t border-sand-3 pt-4">
                   <button className="btn-danger !h-10 !px-5 !text-sm" disabled={cancel.isPending}
-                    onClick={() => { if (confirm(`Cancelar o pedido #${o.number}?${o.paymentStatus === 'APROVADO' ? ' O pagamento será estornado e o estoque devolvido.' : ''}`)) cancel.mutate(o.id) }}>
+                    onClick={async () => { if (await confirm({ title: `Cancelar o pedido #${o.number}?`, description: o.paymentStatus === 'APROVADO' ? 'O pagamento será estornado e o estoque devolvido.' : undefined, confirmLabel: 'Cancelar pedido' })) cancel.mutate(o.id) }}>
                     {o.status === 'SAIU_PARA_ENTREGA' ? 'Cancelar (entrega em andamento)' : 'Cancelar pedido'}
                   </button>
                 </div>

@@ -12,6 +12,7 @@ import { useShell } from './_components/AppShell'
 import { ItemDialog } from './_components/ItemDialog'
 import { useReorder } from './_components/useReorder'
 import { Photo } from './_components/ui'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const isOff = (i: MenuItem) => !i.active || i.stock <= 0
@@ -96,7 +97,6 @@ export default function CardapioPage() {
     openBag()
   }
   const goTo = (id: string) => { setActive(id); document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
-  const pill = (on: boolean) => `h-10 shrink-0 whitespace-nowrap rounded-full px-5 text-sm font-semibold transition ${on ? 'bg-charcoal text-white' : 'bg-sand-3 text-ink-soft hover:bg-sand-4'}`
 
   return (
     <>
@@ -107,8 +107,11 @@ export default function CardapioPage() {
 
       {/* Barra fixa: categorias (âncoras) + busca */}
       <div className="sticky top-20 z-20 -mx-4 mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-sand-3 bg-paper/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <nav aria-label="Categorias" className="flex gap-2 overflow-x-auto">
-          {sections.map(({ c }) => <button key={c.id} className={pill(active === c.id)} aria-current={active === c.id ? 'true' : undefined} onClick={() => goTo(c.id)}>{c.name}</button>)}
+        <nav aria-label="Categorias" className="max-w-full">
+          {/* A marcação acompanha a rolagem; o clique rola até a seção (inclusive na já marcada). */}
+          <ToggleGroup type="single" value={active ?? ''} className="overflow-x-auto">
+            {sections.map(({ c }) => <ToggleGroupItem key={c.id} value={c.id} onClick={() => goTo(c.id)}>{c.name}</ToggleGroupItem>)}
+          </ToggleGroup>
         </nav>
         <label className="relative block w-full sm:w-72">
           <span className="sr-only">Buscar no cardápio</span>

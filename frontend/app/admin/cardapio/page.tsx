@@ -8,6 +8,8 @@ import { adminService } from '@/lib/services'
 import type { MenuItem } from '@/lib/types'
 import { ItemEditor, toInput } from '../../_components/ItemEditor'
 import { ErrorBox, Photo } from '../../_components/ui'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useConfirm } from '../../_providers/confirm'
 
 // Reaproveita o conversor do editor: monta o corpo do PUT a partir do item atual, mudando só um campo.
 const asInput = (i: MenuItem, patch: Partial<MenuItem>) => {
@@ -28,6 +30,7 @@ function StockInput({ item, onSave }: { item: MenuItem; onSave: (n: number) => v
 
 export default function AdminCardapioPage() {
   const qc = useQueryClient()
+  const confirm = useConfirm()
   const q = useQuery({ queryKey: ['admin', 'menu'], queryFn: adminService.menu })
   const [editing, setEditing] = useState<MenuItem | 'new' | null>(null)
   const [cat, setCat] = useState<string | null>(null)
@@ -45,7 +48,6 @@ export default function AdminCardapioPage() {
   const { categories, items } = q.data
   const visible = items.filter((i) => !cat || i.categoryId === cat)
   const catName = (id: string) => categories.find((c) => c.id === id)?.name ?? '—'
-  const pill = (on: boolean) => `h-9 shrink-0 rounded-full px-4 text-sm font-semibold ${on ? 'bg-charcoal text-white' : 'bg-sand-3 text-ink-soft hover:bg-sand-4'}`
 
   return (
     <>
@@ -56,7 +58,9 @@ export default function AdminCardapioPage() {
 
       <section aria-label="Categorias" className="mb-6 rounded-2xl bg-white p-4 shadow-card">
         <div className="flex flex-wrap items-center gap-2">
-          <button className={pill(!cat)} onClick={() => setCat(null)}>Todas</button>
+          <ToggleGroup type="single" size="sm" aria-label="Filtrar por categoria" className="flex-wrap"
+            value={cat ?? 'TODAS'} onValueChange={(v) => v && setCat(v === 'TODAS' ? null : v)}>
+          <ToggleGroupItem value="TODAS">Todas</ToggleGroupItem>
           {categories.map((c) => renaming?.id === c.id ? (
             <form key={c.id} className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); renameCat.mutate(renaming) }}>
               <input autoFocus aria-label="Novo nome da categoria" value={renaming.name} onChange={(e) => setRenaming({ id: c.id, name: e.target.value })} className="!h-9 !w-40 !rounded-full !py-0" />
@@ -64,13 +68,14 @@ export default function AdminCardapioPage() {
             </form>
           ) : (
             <span key={c.id} className="inline-flex items-center gap-1">
-              <button className={pill(cat === c.id)} onClick={() => setCat(c.id)}>{c.name}</button>
+              <ToggleGroupItem value={c.id}>{c.name}</ToggleGroupItem>
               {cat === c.id && <>
                 <button className="icon-btn !h-9 !w-9" aria-label={`Renomear ${c.name}`} onClick={() => setRenaming({ id: c.id, name: c.name })}><Pencil size={14} /></button>
-                <button className="icon-btn !h-9 !w-9" aria-label={`Excluir ${c.name}`} onClick={() => { if (confirm(`Excluir a categoria "${c.name}"?`)) delCat.mutate(c.id) }}><Trash2 size={14} /></button>
+                <button className="icon-btn !h-9 !w-9" aria-label={`Excluir ${c.name}`} onClick={async () => { if (await confirm({ title: `Excluir a categoria "${c.name}"?`, confirmLabel: 'Excluir' })) delCat.mutate(c.id) }}><Trash2 size={14} /></button>
               </>}
             </span>
           ))}
+          </ToggleGroup>
           {newCat === null
             ? <button className="btn-link ml-2 text-sm" onClick={() => setNewCat('')}>+ Nova categoria</button>
             : <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); addCat.mutate(newCat) }}>

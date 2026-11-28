@@ -2,6 +2,8 @@
 
 import { Check, ShoppingBag, X } from 'lucide-react'
 import { useState } from 'react'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { brl } from '@/lib/money'
 import type { MenuItem } from '@/lib/types'
 import { useCart, type CartLine } from '../_providers/cart'
@@ -29,6 +31,7 @@ interface Props {
 
 export function ItemDialog({ item, onClose, onAdded, editing }: Props) {
   const cart = useCart()
+  const returnFocus = useReturnFocus()
   // Estado inicial: vazio ao adicionar; vindo da linha da sacola ao editar.
   const [choices, setChoices] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(item.optionGroups.map((g) => [g.id, g.choices.filter((c) => editing?.choiceIds.includes(c.id)).map((c) => c.id)])),
@@ -67,17 +70,17 @@ export function ItemDialog({ item, onClose, onAdded, editing }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-6" onClick={onClose}>
-      <div role="dialog" aria-label={item.name} onClick={(e) => e.stopPropagation()} className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-white sm:rounded-[28px]">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton={false} onCloseAutoFocus={returnFocus} className="max-w-2xl">
         <div className="flex-1 overflow-auto">
           <div className="relative">
             <Photo src={item.imageUrl} className="h-60 w-full" />
-            <button className="icon-btn absolute right-4 top-4 !bg-white" aria-label="Fechar" onClick={onClose}><X size={18} /></button>
+            <DialogClose className="icon-btn absolute right-4 top-4 !bg-white" aria-label="Fechar"><X size={18} /></DialogClose>
             <span className="badge absolute bottom-4 left-4">{item.stock <= 10 ? `Restam ${item.stock}` : 'Disponível agora'}</span>
           </div>
           <div className="p-6 sm:p-8">
             <div className="mb-8 flex items-start justify-between gap-4">
-              <div><h2 className="!mb-1 text-3xl">{item.name}</h2><p className="leading-relaxed text-ink-soft">{item.description}</p></div>
+              <div><DialogTitle className="mb-1 text-3xl font-bold tracking-[-0.02em]">{item.name}</DialogTitle><DialogDescription className="text-base leading-relaxed text-ink-soft">{item.description}</DialogDescription></div>
               <span className="text-2xl font-bold text-brand">{brl(item.priceCents)}</span>
             </div>
 
@@ -140,7 +143,7 @@ export function ItemDialog({ item, onClose, onAdded, editing }: Props) {
             <ShoppingBag size={18} />{missing ? `Escolha: ${missing.name}` : `${editing ? 'Salvar alterações' : 'Adicionar ao pedido'} · ${brl(unit * qty)}`}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -12,6 +12,7 @@ import { PayForm } from '../../_components/PayForm'
 import { ReviewSection } from '../../_components/ReviewSection'
 import { useReorder } from '../../_components/useReorder'
 import { ErrorBox, Photo, StatusBadge, statusLabel } from '../../_components/ui'
+import { useConfirm } from '../../_providers/confirm'
 
 function Countdown({ to }: { to: string }) {
   const [now, setNow] = useState(() => Date.now())
@@ -33,6 +34,7 @@ function PedidoContent() {
   const q = useQuery({ queryKey: ['orders', id], queryFn: () => ordersService.get(id) })
   const [pay, setPay] = useState<PayInput>({ method: 'PIX' })
   const reorder = useReorder()
+  const confirm = useConfirm()
   const { openBag } = useShell()
   const [notice, setNotice] = useState<string | null>(null)
   const done = () => qc.invalidateQueries({ queryKey: ['orders'] })
@@ -130,7 +132,7 @@ function PedidoContent() {
           {canCancel && (
             <>
               <ErrorBox error={cancelM.error} />
-              <button className="btn-danger w-full" disabled={cancelM.isPending} onClick={() => { if (confirm('Cancelar este pedido?')) cancelM.mutate() }}>Cancelar pedido</button>
+              <button className="btn-danger w-full" disabled={cancelM.isPending} onClick={async () => { if (await confirm({ title: 'Cancelar este pedido?', confirmLabel: 'Cancelar pedido' })) cancelM.mutate() }}>Cancelar pedido</button>
             </>
           )}
         </div>

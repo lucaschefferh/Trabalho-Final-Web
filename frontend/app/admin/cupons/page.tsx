@@ -11,6 +11,7 @@ import type { Coupon, CouponInput } from '@/lib/types'
 import { type CouponForm, couponSchema } from '@/schemas/admin'
 import { Modal } from '../../_components/Modal'
 import { ErrorBox, Field } from '../../_components/ui'
+import { useConfirm } from '../../_providers/confirm'
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 const situation = (c: Coupon) => {
@@ -75,6 +76,7 @@ export default function AdminCuponsPage() {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['admin', 'coupons'], queryFn: adminService.coupons })
   const [editing, setEditing] = useState<Coupon | 'new' | null>(null)
+  const confirm = useConfirm()
   const del = useMutation({ mutationFn: adminService.deleteCoupon, onSettled: () => qc.invalidateQueries({ queryKey: ['admin'] }) })
 
   return (
@@ -98,7 +100,7 @@ export default function AdminCuponsPage() {
               </div>
               <div className="flex gap-2">
                 <button className="btn-soft !h-10 !px-5 !text-sm" onClick={() => setEditing(c)}>Editar</button>
-                <button className="btn-danger !h-10 !px-5 !text-sm" onClick={() => { if (confirm(`Excluir o cupom ${c.code}?`)) del.mutate(c.id) }}>Excluir</button>
+                <button className="btn-danger !h-10 !px-5 !text-sm" onClick={async () => { if (await confirm({ title: `Excluir o cupom ${c.code}?`, confirmLabel: 'Excluir' })) del.mutate(c.id) }}>Excluir</button>
               </div>
             </li>
           )
