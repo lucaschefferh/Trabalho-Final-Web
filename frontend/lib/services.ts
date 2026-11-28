@@ -1,4 +1,4 @@
-import { http } from './api'
+import { http, renewSession } from './api'
 import type {
   ReviewInput, AdminMenu, AdminOrder, Coupon, CouponInput, DeliverySettings, MenuItem, MenuItemInput, NewStaff, OpeningHour, Report, StaffUser, Category, OrderStatus,
   Address, DeliveryOrder, KitchenOrder, LoginResponse, MenuResponse, Neighborhood, NewAddress, Order, PayInput,
@@ -14,7 +14,7 @@ export const authService = {
   confirmEmail: (token: string) => post<{ message: string }>('/auth/confirm-email', { token }),
   resendConfirmation: (email: string) => post<{ message: string }>('/auth/resend-confirmation', { email }),
   login: (email: string, password: string) => post<LoginResponse>('/auth/login', { email, password }),
-  refresh: () => post<LoginResponse>('/auth/refresh'),
+  refresh: () => renewSession(),
   logout: () => post<void>('/auth/logout'),
   forgotPassword: (email: string) => post<{ message: string }>('/auth/forgot-password', { email }),
   resetPassword: (token: string, password: string) => post<{ message: string }>('/auth/reset-password', { token, password }),
