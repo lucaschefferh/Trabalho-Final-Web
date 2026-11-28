@@ -2,7 +2,16 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { HealthController } from './health/health.controller.js';
+import { AuthModule } from './modules/auth.module.js';
+import { CouponsModule } from './modules/coupons.module.js';
+import { databaseOptions } from './database/options.js';
+import { EventsModule } from './modules/events.module.js';
+import { HealthController } from './controllers/health.controller.js';
+import { MenuModule } from './modules/menu.module.js';
+import { OrdersModule } from './modules/orders.module.js';
+import { ReportsModule } from './modules/reports.module.js';
+import { SettingsModule } from './modules/settings.module.js';
+import { UsersModule } from './modules/users.module.js';
 
 @Module({
   imports: [
@@ -11,13 +20,18 @@ import { HealthController } from './health/health.controller.js';
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        url: config.getOrThrow<string>('DATABASE_URL'),
-        autoLoadEntities: true,
-        // Nunca synchronize: o schema vem de migrations (PRD §8).
-        synchronize: false,
+        ...databaseOptions(config.getOrThrow<string>('DATABASE_URL')),
+        migrationsRun: true, // aplica as migrations pendentes ao subir
       }),
     }),
+    AuthModule,
+    UsersModule,
+    MenuModule,
+    SettingsModule,
+    CouponsModule,
+    OrdersModule,
+    EventsModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
 })
