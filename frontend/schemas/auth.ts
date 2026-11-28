@@ -22,6 +22,12 @@ export const registerSchema = z.object({
   address: addressSchema,
 })
 
+export const confirmSchema = z.object({
+  email: z.email('E-mail inválido'),
+  code: z.string().regex(/^\d{6}$/, 'Digite os 6 números do código'),
+})
+export type ConfirmForm = z.infer<typeof confirmSchema>
+
 export const forgotSchema = z.object({ email: z.email('E-mail inválido') })
 export const resetSchema = z.object({ password: z.string().min(6, 'Mínimo de 6 caracteres') })
 

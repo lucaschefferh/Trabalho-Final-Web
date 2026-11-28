@@ -5,8 +5,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
+import { setPendingEmail } from '@/lib/pendingEmail'
 import { authService } from '@/lib/services'
 import { type LoginForm, loginSchema } from '@/schemas/auth'
 import { ErrorBox, errMsg, Field, PasswordInput } from '../_components/ui'
@@ -18,15 +19,16 @@ function LoginContent() {
   // Só aceita caminhos internos (evita open redirect via ?from=https://site-malicioso).
   const rawFrom = useSearchParams().get('from')
   const from = rawFrom?.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : null
-  const [resent, setResent] = useState(false)
-
   const { register, handleSubmit, getValues, formState: { errors } } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
   const m = useMutation({
     mutationFn: (v: LoginForm) => login(v.email, v.password),
     onSuccess: (u) => router.replace(from ?? homeFor[u.role]),
   })
-  const resend = useMutation({ mutationFn: () => authService.resendConfirmation(getValues('email')), onSuccess: () => setResent(true) })
+  const resend = useMutation({
+    mutationFn: () => authService.resendConfirmation(getValues('email')),
+    onSuccess: () => { setPendingEmail(getValues('email')); router.push('/confirmar-email') },
+  })
 
   useEffect(() => { if (user && !m.isPending && !m.isSuccess) router.replace(homeFor[user.role]) }, [user, m.isPending, m.isSuccess, router])
 
@@ -34,7 +36,7 @@ function LoginContent() {
 
   return (
     <AuthLayout>
-    <form className="" noValidate onSubmit={handleSubmit((v) => { setResent(false); m.mutate(v) })}>
+    <form className="" noValidate onSubmit={handleSubmit((v) => m.mutate(v))}>
       <p className="eyebrow">Bem-vindo de volta</p>
       <h1 className="mb-2 text-4xl">Entrar</h1>
       <p className="mb-8 text-ink-soft">Entre para fazer seu pedido e acompanhar a entrega em tempo real.</p>
@@ -44,8 +46,8 @@ function LoginContent() {
       {unconfirmed ? (
         <div className="alert alert-info">
           Seu e-mail ainda não foi confirmado.{' '}
-          <button type="button" className="btn-link" disabled={resend.isPending} onClick={() => resend.mutate()}>Reenviar link</button>
-          {resent && <div>Se o e-mail existir, enviamos um novo link.</div>}
+          <button type="button" className="btn-link" disabled={resend.isPending} onClick={() => resend.mutate()}>Receber um código e confirmar</button>
+          <ErrorBox error={resend.error} />
         </div>
       ) : <ErrorBox error={m.error} />}
       <button className="btn w-full" disabled={m.isPending}>{m.isPending ? 'Entrando…' : 'Entrar'}</button>

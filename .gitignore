@@ -8,3 +8,7 @@ pgdata
 *.zip
 *.tsbuildinfo
 .claude/
+
+# e-mails de exemplo e MailHog local
+mail-preview
+tools/

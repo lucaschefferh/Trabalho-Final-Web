@@ -42,3 +42,7 @@ next-env.d.ts
 
 # flag dos mocks (sem segredos): precisa ir para o repositório
 !.env.development
+
+# playwright
+/test-results
+/playwright-report

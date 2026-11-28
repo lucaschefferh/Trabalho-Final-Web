@@ -1,0 +1,95 @@
+import { brl, type EmailContent, type OrderSummary } from './layout.js';
+
+// O texto de cada e-mail (PRD §7). Um por situação.
+
+export const confirmEmail = (
+  name: string,
+  code: string,
+  url: string,
+): EmailContent => ({
+  subject: 'Seu código de confirmação',
+  eyebrow: 'Falta pouco',
+  title: 'Confirme seu e-mail',
+  paragraphs: [
+    `Olá, ${name}!`,
+    'Digite o código abaixo no app para ativar sua conta e fazer o primeiro pedido.',
+  ],
+  code,
+  button: { label: 'Digitar o código', url },
+  note: 'O código vale por 15 minutos. Se você não criou esta conta, ignore este e-mail.',
+});
+
+export const passwordReset = (url: string): EmailContent => ({
+  subject: 'Redefinição de senha',
+  eyebrow: 'Segurança',
+  title: 'Crie uma nova senha',
+  paragraphs: ['Recebemos um pedido para redefinir a senha da sua conta.'],
+  button: { label: 'Redefinir senha', url },
+  note: 'O link vale por 30 minutos e funciona uma única vez. Se não foi você, ignore este e-mail.',
+});
+
+export interface OrderMail {
+  number: number;
+  url: string;
+  summary: OrderSummary;
+}
+
+export const orderPaid = ({
+  number,
+  url,
+  summary,
+}: OrderMail): EmailContent => ({
+  subject: `Pedido #${number} confirmado`,
+  eyebrow: `Pedido #${number}`,
+  title: 'Pagamento confirmado',
+  paragraphs: [
+    `Recebemos o pagamento de ${brl(summary.totalCents)}. A cozinha já pode começar.`,
+  ],
+  step: 0,
+  order: summary,
+  button: { label: 'Acompanhar pedido', url },
+});
+
+export const orderOnTheWay = ({
+  number,
+  url,
+  summary,
+}: OrderMail): EmailContent => ({
+  subject: `Pedido #${number} saiu para entrega`,
+  eyebrow: `Pedido #${number}`,
+  title: 'Seu pedido está a caminho',
+  paragraphs: ['O entregador acabou de sair com o seu pedido.'],
+  step: 2,
+  order: summary,
+  button: { label: 'Acompanhar entrega', url },
+});
+
+export const orderDelivered = ({
+  number,
+  url,
+  summary,
+}: OrderMail): EmailContent => ({
+  subject: `Pedido #${number} entregue`,
+  eyebrow: `Pedido #${number}`,
+  title: 'Bom apetite!',
+  paragraphs: ['Seu pedido foi entregue. Conte como foi a comida e a entrega.'],
+  step: 3,
+  order: summary,
+  button: { label: 'Avaliar pedido', url: `${url}#avaliar` },
+});
+
+export const orderCancelled = (
+  { number, url, summary }: OrderMail,
+  refunded: boolean,
+): EmailContent => ({
+  subject: `Pedido #${number} cancelado`,
+  eyebrow: `Pedido #${number}`,
+  title: 'Pedido cancelado',
+  paragraphs: [
+    refunded
+      ? `O pagamento de ${brl(summary.totalCents)} foi estornado.`
+      : 'Nada foi cobrado.',
+  ],
+  order: summary,
+  button: { label: 'Ver detalhes', url },
+});

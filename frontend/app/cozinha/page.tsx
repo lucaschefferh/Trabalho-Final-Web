@@ -8,12 +8,14 @@ import { useEventStream } from '@/lib/useEventStream'
 import { minutesSince, timeAgo, useNow } from '@/lib/useNow'
 import { OrderLines } from '../_components/OrderLines'
 import { ErrorBox } from '../_components/ui'
+import { useConfirm } from '../_providers/confirm'
 
 const LATE_MIN = 10 // acima disso o pedido fica em destaque: está esperando demais
 
 function Ticket({ o, now, onAction, busy }: { o: KitchenOrder; now: number; onAction: (a: 'start' | 'ready' | 'cancel', id: string) => void; busy: boolean }) {
   const late = minutesSince(o.paidAt, now) >= LATE_MIN
   const preparing = o.status === 'EM_PREPARO'
+  const confirm = useConfirm()
   return (
     <article className={`rounded-[20px] bg-white p-5 shadow-card ${late && !preparing ? 'ring-2 ring-brand' : ''}`}>
       <header className="mb-4 flex items-start justify-between gap-3">
@@ -27,7 +29,7 @@ function Ticket({ o, now, onAction, busy }: { o: KitchenOrder; now: number; onAc
         {preparing
           ? <button className="btn flex-1" disabled={busy} onClick={() => onAction('ready', o.id)}>Marcar como pronto</button>
           : <button className="btn flex-1" disabled={busy} onClick={() => onAction('start', o.id)}>Iniciar preparo</button>}
-        <button className="btn-soft !px-5" disabled={busy} onClick={() => { if (confirm(`Cancelar o pedido #${o.number}? O cliente será estornado.`)) onAction('cancel', o.id) }}>Cancelar</button>
+        <button className="btn-soft !px-5" disabled={busy} onClick={async () => { if (await confirm({ title: `Cancelar o pedido #${o.number}?`, description: 'O cliente será estornado.', confirmLabel: 'Cancelar pedido' })) onAction('cancel', o.id) }}>Cancelar</button>
       </footer>
     </article>
   )

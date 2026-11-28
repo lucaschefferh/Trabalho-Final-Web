@@ -13,6 +13,10 @@ Conferência feita: as 49 chamadas do front têm rota no mock, e nenhuma rota do
 - O servidor **recalcula** todo total (nunca confia no valor do front) e repete toda validação do Zod.
 - Login de conta desativada: `403` com a mensagem "Conta desativada…". Login sem e-mail confirmado: `403` com `EMAIL_NAO_CONFIRMADO`.
 
+## Confirmação de e-mail por código
+
+`POST /auth/confirm-email` recebe `{ email, code }` (6 números, enviado por e-mail). Vale 15 minutos, é de uso único e aceita no máximo 5 tentativas; depois disso é preciso reenviar (`/auth/resend-confirmation`, 1 por minuto, o código novo substitui o anterior). Código errado, vencido, esgotado ou conta inexistente: `400` "Código inválido ou expirado." (formato inválido: `422`). Substitui o link com token do PRD (RF1); a recuperação de senha continua por link.
+
 ## Tempo real (SSE)
 
 Um endpoint `text/event-stream` por perfil. **O `EventSource` não aceita header**, então o access token vai em `?access_token=` (e o front manda `&cid=` para identificar a conexão; pode ser ignorado). **Não registrar essa URL em log.**

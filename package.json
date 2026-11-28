@@ -6,6 +6,17 @@
     "dev:back": "pnpm --filter backend start:dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "dev": "sh scripts/db.sh start && sh scripts/mail.sh start && pnpm --parallel -r run dev:api",
+    "db:start": "sh scripts/db.sh start",
+    "db:stop": "sh scripts/db.sh stop",
+    "seed": "pnpm --filter backend seed",
+    "outbox": "pnpm --filter backend outbox",
+    "test:e2e": "pnpm --filter backend test:e2e",
+    "test:ui": "pnpm --filter frontend test:ui",
+    "test:postman": "pnpm --filter backend test:postman",
+    "mail": "sh scripts/mail.sh start",
+    "mail:stop": "sh scripts/mail.sh stop",
+    "mail:preview": "pnpm --filter backend mail:preview"
   }
 }

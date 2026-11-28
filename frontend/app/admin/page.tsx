@@ -7,6 +7,7 @@ import { brl } from '@/lib/money'
 import { adminService } from '@/lib/services'
 import { useEventStream } from '@/lib/useEventStream'
 import { statusLabel } from '../_components/ui'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10) // data local, não UTC
 const ago = (days: number) => iso(new Date(Date.now() - days * 864e5))
@@ -44,7 +45,10 @@ export default function AdminResumoPage() {
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-4xl lg:text-5xl">Resumo</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map((p) => <button key={p.label} className={`h-10 rounded-full px-4 text-sm font-semibold ${from === ago(p.days) && to === ago(0) ? 'bg-charcoal text-white' : 'bg-sand-3 text-ink-soft hover:bg-sand-4'}`} onClick={() => { setFrom(ago(p.days)); setTo(ago(0)) }}>{p.label}</button>)}
+          <ToggleGroup type="single" aria-label="Período" value={PRESETS.find((p) => from === ago(p.days) && to === ago(0))?.label ?? ''}
+            onValueChange={(v) => { const preset = PRESETS.find((p) => p.label === v); if (preset) { setFrom(ago(preset.days)); setTo(ago(0)) } }}>
+            {PRESETS.map((p) => <ToggleGroupItem key={p.label} value={p.label}>{p.label}</ToggleGroupItem>)}
+          </ToggleGroup>
           <input type="date" aria-label="De" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className="!h-10 !w-40 !rounded-full" />
           <span className="text-muted">até</span>
           <input type="date" aria-label="Até" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className="!h-10 !w-40 !rounded-full" />

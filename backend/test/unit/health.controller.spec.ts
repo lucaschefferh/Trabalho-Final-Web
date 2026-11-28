@@ -1,4 +1,4 @@
-import { HealthController } from './health.controller.js';
+import { HealthController } from '../../src/controllers/health.controller.js';
 
 describe('HealthController', () => {
   it('responde ok', () => {

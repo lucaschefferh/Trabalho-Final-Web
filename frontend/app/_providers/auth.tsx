@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { setAccessToken } from '@/lib/api'
+import { onSessionChange, setSession } from '@/lib/api'
 import { authService } from '@/lib/services'
 import type { Role, User } from '@/lib/types'
 
@@ -22,21 +22,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   // Restaura a sessão pelo refresh token (cookie httpOnly) ao abrir o app.
+  // O mesmo aviso cobre sessões renovadas ou encerradas no meio do uso.
   useEffect(() => {
+    const off = onSessionChange(setUser)
     authService.refresh()
-      .then((r) => { setAccessToken(r.accessToken); setUser(r.user) })
       .catch(() => setUser(null))
       .finally(() => setLoading(false))
+    return off
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
     const r = await authService.login(email, password)
-    setAccessToken(r.accessToken); setUser(r.user)
+    setSession(r); setUser(r.user)
     return r.user
   }, [])
   const logout = useCallback(async () => {
     await authService.logout().catch(() => undefined)
-    setAccessToken(null); setUser(null)
+    setSession(null); setUser(null)
   }, [])
 
   const value = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout])

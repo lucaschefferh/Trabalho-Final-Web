@@ -10,6 +10,9 @@ import { authService, storeService } from '@/lib/services'
 import { useEventStream } from '@/lib/useEventStream'
 import { ItemDialog } from './ItemDialog'
 import { errMsg, Photo, Stepper } from './ui'
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
+import { useConfirm } from '../_providers/confirm'
 import { homeFor, useAuth } from '../_providers/auth'
 import { useCart, type CartLine } from '../_providers/cart'
 
@@ -142,17 +145,18 @@ function Footer() {
 
 // ---------- Gaveta lateral (painel "Your Hearth Order" do kit) ----------
 function Drawer({ title, icon, onClose, children, footer }: { title: string; icon: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const returnFocus = useReturnFocus()
   return (
-    <div className="fixed inset-0 z-40 bg-ink/40" onClick={onClose}>
-      <aside role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()} className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-white shadow-2xl">
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={returnFocus} className="w-full max-w-[440px] gap-0 border-0 sm:max-w-[440px]">
         <div className="flex h-20 shrink-0 items-center justify-between bg-sand px-6">
-          <h2 className="!mb-0 flex items-center gap-3 text-xl"><span className="text-brand">{icon}</span>{title}</h2>
-          <button className="icon-btn !h-9 !w-9 !bg-white" aria-label="Fechar" onClick={onClose}><X size={18} /></button>
+          <SheetTitle className="flex items-center gap-3 text-xl font-bold tracking-[-0.02em]"><span className="text-brand">{icon}</span>{title}</SheetTitle>
+          <SheetClose className="icon-btn !h-9 !w-9 !bg-white" aria-label="Fechar"><X size={18} /></SheetClose>
         </div>
         <div className="flex-1 overflow-auto p-6">{children}</div>
         {footer && <div className="shrink-0 bg-sand p-6">{footer}</div>}
-      </aside>
-    </div>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -207,11 +211,12 @@ function ProfileDrawer({ onClose }: { onClose: () => void }) {
   const { user, logout } = useAuth()
   const router = useRouter()
   const [error, setError] = useState<unknown>(null)
+  const confirm = useConfirm()
   const go = (href: string) => { onClose(); router.push(href) }
   const row = 'flex w-full items-center gap-3 rounded-xl bg-sand p-4 text-left text-[15px] font-semibold text-ink transition hover:bg-sand-3'
 
   const remove = async () => {
-    if (!confirm('Excluir sua conta? Seus dados pessoais serão anonimizados e isso não pode ser desfeito.')) return
+    if (!(await confirm({ title: 'Excluir sua conta?', description: 'Seus dados pessoais serão anonimizados e isso não pode ser desfeito.', confirmLabel: 'Excluir conta' }))) return
     try { await authService.deleteAccount(); await logout(); onClose(); router.push('/login') } catch (e) { setError(e) }
   }
 
