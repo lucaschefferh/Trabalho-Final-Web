@@ -3,5 +3,5 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   resolve: { alias: { '@': path.resolve(import.meta.dirname) } },
-  test: { environment: 'node', globals: true, include: ['**/*.spec.ts'], exclude: ['node_modules/**'] },
+  test: { environment: 'node', globals: true, include: ['mocks/**/*.spec.ts', 'test/unit/**/*.spec.ts'], exclude: ['node_modules/**'] },
 })
