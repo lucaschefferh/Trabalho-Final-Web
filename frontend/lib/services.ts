@@ -10,8 +10,8 @@ const get = <T,>(url: string) => http.get<T>(url).then((r) => r.data)
 const post = <T,>(url: string, body?: unknown) => http.post<T>(url, body).then((r) => r.data)
 
 export const authService = {
-  register: (i: RegisterInput) => post<{ message: string; confirmToken?: string }>('/auth/register', i),
-  confirmEmail: (token: string) => post<{ message: string }>('/auth/confirm-email', { token }),
+  register: (i: RegisterInput) => post<{ message: string; confirmCode?: string }>('/auth/register', i),
+  confirmEmail: (email: string, code: string) => post<{ message: string }>('/auth/confirm-email', { email, code }),
   resendConfirmation: (email: string) => post<{ message: string }>('/auth/resend-confirmation', { email }),
   login: (email: string, password: string) => post<LoginResponse>('/auth/login', { email, password }),
   refresh: () => renewSession(),

@@ -7,6 +7,7 @@ import { isOpenAt, nextOpeningText } from './hours'
 import { validateReview } from './reviews'
 import { categories, coupons, feeBands, menuItems, store, zones, type MockUser } from './seed'
 
+const MOCK_CODE = '123456'
 const err = (status: number, message: string, error = 'Error') => HttpResponse.json({ statusCode: status, message, error }, { status })
 const toUser = (u: MockUser): User => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role as Role })
 const sign = (u: MockUser): LoginResponse => ({ accessToken: `mock.${u.id}`, user: toUser(u) })
@@ -67,17 +68,17 @@ export const handlers = [
     db.users.push(u)
     db.addresses[u.id] = [{ ...b.address, id: `ad${uid()}` }]
     save()
-    // confirmToken só existe no mock, para permitir clicar no "link" sem e-mail real.
-    return HttpResponse.json({ message: 'Enviamos um e-mail de confirmação.', confirmToken: `mock-${u.email}` }, { status: 201 })
+    // Sem e-mail real, o mock aceita sempre o mesmo código.
+    return HttpResponse.json({ message: 'Enviamos um e-mail de confirmação.', confirmCode: MOCK_CODE }, { status: 201 })
   }),
   http.post('/api/auth/confirm-email', async ({ request }) => {
-    const { token } = (await request.json()) as { token: string }
-    const u = db.users.find((x) => `mock-${x.email}` === token)
-    if (!u) return err(400, 'Link inválido ou expirado.', 'Bad Request')
+    const { email, code } = (await request.json()) as { email: string; code: string }
+    const u = db.users.find((x) => x.email === email && !x.verified)
+    if (!u || code !== MOCK_CODE) return err(400, 'Código inválido ou expirado.', 'Bad Request')
     u.verified = true; save()
     return HttpResponse.json({ message: 'E-mail confirmado.' })
   }),
-  http.post('/api/auth/resend-confirmation', () => HttpResponse.json({ message: 'Se o e-mail existir, enviamos um novo link.' })),
+  http.post('/api/auth/resend-confirmation', () => HttpResponse.json({ message: 'Se o e-mail existir, enviamos um novo código.' })),
   http.post('/api/auth/login', async ({ request }) => {
     const { email, password } = (await request.json()) as { email: string; password: string }
     const u = db.users.find((x) => x.email === email && x.password === password)

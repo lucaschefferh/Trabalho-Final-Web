@@ -4,6 +4,8 @@ import { AuthLayout } from '../_components/AuthLayout'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { setPendingEmail } from '@/lib/pendingEmail'
 import { useForm } from 'react-hook-form'
 import { authService, storeService } from '@/lib/services'
 import { type RegisterForm, registerSchema } from '@/schemas/auth'
@@ -11,24 +13,15 @@ import { ErrorBox, Field, PasswordInput } from '../_components/ui'
 
 export default function CadastroPage() {
   const hoods = useQuery({ queryKey: ['neighborhoods'], queryFn: storeService.neighborhoods })
-  const { register, handleSubmit, getValues, formState: { errors } } = useForm<RegisterForm>({
+  const router = useRouter()
+  const { register, handleSubmit, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema), defaultValues: { consent: false },
   })
-  const m = useMutation({ mutationFn: (v: RegisterForm) => authService.register({ ...v, consent: true }) })
-
-  if (m.isSuccess) return (
-    <AuthLayout>
-    <div className="">
-      <p className="eyebrow">Falta pouco</p>
-      <h1 className="mb-3 text-4xl">Quase lá!</h1>
-      <p>Enviamos um link de confirmação para <b>{getValues('email')}</b>. Você só poderá entrar depois de confirmar.</p>
-      {m.data.confirmToken && (
-        <div className="alert alert-info">Modo demonstração: <Link href={`/confirmar-email?token=${m.data.confirmToken}`}>simular clique no link do e-mail</Link></div>
-      )}
-      <Link href="/login">Ir para o login</Link>
-    </div>
-    </AuthLayout>
-  )
+  // Cadastro feito: o próximo passo é digitar o código recebido por e-mail.
+  const m = useMutation({
+    mutationFn: (v: RegisterForm) => authService.register({ ...v, consent: true }),
+    onSuccess: (_, v) => { setPendingEmail(v.email); router.push('/confirmar-email') },
+  })
 
   return (
     <AuthLayout>
@@ -59,7 +52,7 @@ export default function CadastroPage() {
       </label>
       {errors.consent && <p role="alert" className="mb-2 text-sm text-red-700">{errors.consent.message}</p>}
       <ErrorBox error={m.error} />
-      <button className="btn mt-4 w-full" disabled={m.isPending}>{m.isPending ? 'Criando…' : 'Criar conta'}</button>
+      <button className="btn mt-4 w-full" disabled={m.isPending || m.isSuccess}>{m.isPending ? 'Criando…' : 'Criar conta'}</button>
       <p className="mt-6 text-center text-sm text-ink-soft">Já tem conta? <Link href="/login" className="font-semibold">Entrar</Link></p>
     </form>
     </AuthLayout>
