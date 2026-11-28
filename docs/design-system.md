@@ -48,6 +48,8 @@ Plus Jakarta Sans. Título do hero 64 px bold com tracking −0.02em e uma palav
 CSS (`globals.css`): `.btn` · `.btn-soft` · `.btn-white` · `.btn-sm` · `.btn-danger` · `.btn-link` · `.card` · `.eyebrow` · `.label` · `.chip` · `.chip-leaf` · `.badge` · `.alert-*` · `.total-line` / `.total-big` · `.round-btn` · `.icon-btn`.
 React (`app/_components`): `AppShell` (barra superior, faixa de status, rodapé, gaveta do pedido e da conta), `ItemDialog` (personalização), `PayForm`, `Field`, `PasswordInput`, `Stepper`, `Photo`, `StatusBadge`.
 
+Janelas, gavetas, confirmações, abas e filtros usam o **shadcn/ui** (`frontend/components/ui`, sobre Radix), ajustado às cores do kit: `Dialog` (`Modal` e `ItemDialog`), `Sheet` (gavetas), `AlertDialog` (`useConfirm`, no lugar do `confirm()` do navegador), `Tabs` e `ToggleGroup` (filtros em pílula). Os tokens que ele espera (`--color-primary`, `--color-accent`…) estão no `@theme` e apontam para as cores acima. Em componentes novos do shadcn, trocar `bg-muted` por `bg-accent`: aqui `muted` é cor de texto.
+
 ## Correspondência com as páginas do kit
 
 | Página do kit | No app |
