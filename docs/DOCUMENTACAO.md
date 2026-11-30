@@ -61,9 +61,10 @@ O Delivery é um sistema de pedidos online para restaurantes. O cliente monta o 
 O navegador conversa **só com o Next.js**. O Next repassa tudo que começa com `/api` para a API (`rewrites`), então o front e a API ficam na **mesma origem** e o cookie `httpOnly` do refresh token funciona sem configuração de CORS especial.
 
 ```mermaid
-flowchart LR
+flowchart TB
     B[Navegador]
     subgraph DC["Docker Compose"]
+      direction TB
       F["frontend<br/>Next.js :5173"]
       A["backend<br/>NestJS :3000"]
       P[("PostgreSQL 17<br/>:5432")]
@@ -227,9 +228,6 @@ erDiagram
     users ||--o{ addresses : "tem"
     users ||--o{ orders : "faz (customerId)"
     users ||--o{ orders : "entrega (courierId)"
-    users ||--o{ refresh_tokens : "sessões"
-    users ||--o{ password_reset_tokens : "recuperação"
-    users ||--o{ email_verification_tokens : "confirmação"
     categories ||--o{ menu_items : "agrupa"
     orders ||--|{ order_lines : "contém"
     orders ||--o{ order_status_history : "histórico"
@@ -238,6 +236,8 @@ erDiagram
     coupons ||--o{ coupon_usages : "usos"
     orders ||--o| coupon_usages : "consome"
 ```
+
+As tabelas de token (`refresh_tokens`, `password_reset_tokens` e `email_verification_tokens`) pertencem a `users` e ficam fora do diagrama para facilitar a leitura.
 
 Tabelas independentes: `delivery_zones` (bairros e km), `delivery_fee_bands` (faixas de preço), `opening_hours` (7 dias), `store_settings` (frete grátis e taxa mínima) e `email_outbox` (fila de e-mails).
 
