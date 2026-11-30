@@ -12,3 +12,6 @@ pgdata
 # e-mails de exemplo e MailHog local
 mail-preview
 tools/
+
+# apresentação (slides e roteiro) fica só na máquina local
+docs/apresentacao/
