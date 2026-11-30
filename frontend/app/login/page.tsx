@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { setPendingEmail } from '@/lib/pendingEmail'
+import { safeRedirect } from '@/lib/safeRedirect'
 import { authService } from '@/lib/services'
 import { type LoginForm, loginSchema } from '@/schemas/auth'
 import { ErrorBox, errMsg, Field, PasswordInput } from '../_components/ui'
@@ -16,9 +17,8 @@ import { homeFor, useAuth } from '../_providers/auth'
 function LoginContent() {
   const { user, login } = useAuth()
   const router = useRouter()
-  // Só aceita caminhos internos (evita open redirect via ?from=https://site-malicioso).
-  const rawFrom = useSearchParams().get('from')
-  const from = rawFrom?.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : null
+  // Só aceita caminhos internos (evita open redirect: ver lib/safeRedirect.ts para os truques cobertos).
+  const from = safeRedirect(useSearchParams().get('from'))
   const { register, handleSubmit, getValues, formState: { errors } } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
   const m = useMutation({
