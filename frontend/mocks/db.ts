@@ -16,7 +16,7 @@ const KEY = 'delivery-mock-db'
 const fresh = (): Db => ({
   users: structuredClone(seedUsers),
   addresses: {
-    u1: [{ id: 'ad1', cep: '85000-000', neighborhood: 'Centro', street: 'Rua das Flores', number: '100' }],
+    u1: [{ id: 'ad1', cep: '85892-000', neighborhood: 'Centro', street: 'Rua das Flores', number: '100' }],
   },
   orders: [], orderOwner: {}, orderCourier: {}, nextOrderNumber: 1001,
 })

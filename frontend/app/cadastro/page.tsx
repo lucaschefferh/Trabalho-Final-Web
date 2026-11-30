@@ -36,7 +36,7 @@ export default function CadastroPage() {
       </div>
       <h2 className="mb-4 mt-6 text-xl">Endereço de entrega</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="CEP" error={errors.address?.cep?.message}><input placeholder="85000-000" {...register('address.cep')} /></Field>
+        <Field label="CEP" error={errors.address?.cep?.message}><input placeholder="85892-000" {...register('address.cep')} /></Field>
         <Field label="Bairro" error={errors.address?.neighborhood?.message}>
           <select {...register('address.neighborhood')}>
             <option value="">Selecione…</option>

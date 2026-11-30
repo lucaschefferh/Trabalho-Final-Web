@@ -53,11 +53,11 @@ const coupon = (patch: Partial<CouponRule>): CouponRule => ({
 describe('regras de preço (contrato)', () => {
   it('taxa por faixa de distância', () => {
     expect(quote([burger()], 'Centro').deliveryFeeCents).toBe(500);
-    expect(quote([burger()], 'Jardim América').deliveryFeeCents).toBe(800);
-    expect(quote([burger()], 'Vila Nova').deliveryFeeCents).toBe(1200);
+    expect(quote([burger()], 'São Luiz').deliveryFeeCents).toBe(800);
+    expect(quote([burger()], 'Balneário').deliveryFeeCents).toBe(1200);
   });
   it('rejeita endereço fora das faixas', () => {
-    expect(() => quote([burger()], 'Distrito Industrial')).toThrow(
+    expect(() => quote([burger()], 'Distrito de São Clemente')).toThrow(
       /Não entregamos/,
     );
   });

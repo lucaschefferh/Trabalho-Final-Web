@@ -13,7 +13,7 @@ import {
 } from 'class-validator';
 
 export class AddressDto {
-  @Matches(/^\d{5}-?\d{3}$/, { message: 'CEP inválido (ex.: 85000-000).' })
+  @Matches(/^\d{5}-?\d{3}$/, { message: 'CEP inválido (ex.: 85892-000).' })
   cep: string;
 
   @IsString()

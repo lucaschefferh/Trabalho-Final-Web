@@ -9,11 +9,11 @@ const burger = (qty = 1, extra: Partial<OrderLineInput> = {}): OrderLineInput =>
 describe('regras de preço (contrato para o back-end)', () => {
   it('taxa por faixa de distância', () => {
     expect(quote([burger()], 'Centro').deliveryFeeCents).toBe(500) // 2 km
-    expect(quote([burger()], 'Jardim América').deliveryFeeCents).toBe(800) // 4,5 km
-    expect(quote([burger()], 'Vila Nova').deliveryFeeCents).toBe(1200) // 7 km
+    expect(quote([burger()], 'São Luiz').deliveryFeeCents).toBe(800) // 2,5 km
+    expect(quote([burger()], 'Balneário').deliveryFeeCents).toBe(1200) // 7 km
   })
   it('rejeita endereço fora das faixas', () => {
-    expect(() => quote([burger()], 'Distrito Industrial')).toThrow(/Não entregamos/)
+    expect(() => quote([burger()], 'Distrito de São Clemente')).toThrow(/Não entregamos/)
   })
   it('soma adicionais e opções pagas no preço da unidade', () => {
     const q = quote([burger(2, { addonIds: ['a1'] })], 'Centro') // (2800+400)*2

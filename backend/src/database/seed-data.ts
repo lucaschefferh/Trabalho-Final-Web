@@ -214,15 +214,25 @@ export const menuItems: MenuItemView[] = [
 
 // bairro → distância (km) até a unidade
 export const zones = [
-  { id: 'z1', name: 'Centro', km: 2, cepPrefix: '85000' },
-  { id: 'z2', name: 'Jardim América', km: 4.5, cepPrefix: '85010' },
-  { id: 'z3', name: 'Vila Nova', km: 7, cepPrefix: '85020' },
-  { id: 'z4', name: 'Distrito Industrial', km: 14, cepPrefix: '85090' }, // fora das faixas
+  // Bairros urbanos de Santa Helena (PR); distâncias aproximadas a partir do Centro (ajustáveis em /admin/entrega).
+  { id: 'z1', name: 'Centro', km: 1, cepPrefix: '85892' },
+  { id: 'z2', name: 'Cidade Alta', km: 1.5, cepPrefix: '85892' },
+  { id: 'z3', name: 'Bela Vista', km: 1.8, cepPrefix: '85892' },
+  { id: 'z4', name: 'São Luiz', km: 2.5, cepPrefix: '85892' },
+  { id: 'z5', name: 'União', km: 3, cepPrefix: '85892' },
+  { id: 'z6', name: 'Progresso', km: 3.2, cepPrefix: '85892' },
+  { id: 'z7', name: 'Alto Alegre', km: 3.5, cepPrefix: '85892' },
+  { id: 'z8', name: 'Vila Rica', km: 4, cepPrefix: '85892' },
+  { id: 'z9', name: 'Nascer do Sol', km: 4.5, cepPrefix: '85892' },
+  { id: 'z10', name: 'Baixada Amarela', km: 5, cepPrefix: '85892' },
+  { id: 'z11', name: 'Parque Industrial Cirillo Caumo', km: 6, cepPrefix: '85892' },
+  { id: 'z12', name: 'Balneário', km: 7, cepPrefix: '85892' },
+  { id: 'z13', name: 'Distrito de São Clemente', km: 25, cepPrefix: '85892' }, // fora das faixas
 ];
 export const feeBands = [
-  { upToKm: 3, feeCents: 500 },
-  { upToKm: 6, feeCents: 800 },
-  { upToKm: 10, feeCents: 1200 },
+  { upToKm: 2, feeCents: 500 },
+  { upToKm: 4, feeCents: 800 },
+  { upToKm: 8, feeCents: 1200 },
 ];
 export const freeShippingMinCents = 8000;
 
@@ -332,7 +342,7 @@ export const users = [
 export const demoAddress = {
   id: 'ad1',
   userId: 'u1',
-  cep: '85000-000',
+  cep: '85892-000',
   neighborhood: 'Centro',
   street: 'Rua das Flores',
   number: '100',
