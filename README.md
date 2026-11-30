@@ -1,6 +1,6 @@
 # Delivery — Trabalho Final (Web, 6º semestre)
 
-Sistema de delivery para restaurantes. Especificação completa em [`docs/PRD-delivery.md`](docs/PRD-delivery.md).
+Sistema de delivery para restaurantes. Especificação completa em [`docs/PRD-delivery.md`](docs/PRD-delivery.md); como ele funciona por dentro (arquitetura, modelo de dados, fluxos, segurança, tempo real, e-mail e operação) em [`docs/DOCUMENTACAO.md`](docs/DOCUMENTACAO.md).
 
 | Pasta | Conteúdo |
 |---|---|
