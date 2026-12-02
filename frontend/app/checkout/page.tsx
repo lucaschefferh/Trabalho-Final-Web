@@ -70,6 +70,9 @@ export default function CheckoutPage() {
   if (!user) return (
     <div className="card mx-auto max-w-md !p-10 text-center"><h1 className="mb-3 text-3xl">Quase lá</h1><p className="mb-6 text-ink-soft">Entre na sua conta para finalizar o pedido.</p><Link href="/login?from=/checkout" className="btn">Entrar</Link></div>
   )
+  // O carrinho é esvaziado assim que o pedido existe, e a navegação só vem depois: sem isto, "Seu pedido está vazio" piscava.
+  const redirecting = place.isPending || place.isSuccess || place.error instanceof PayFailed
+  if (redirecting && cart.lines.length === 0) return <p role="status" className="py-20 text-center font-light">Finalizando seu pedido…</p>
   if (cart.lines.length === 0) return (
     <div className="card mx-auto max-w-md !p-10 text-center"><h1 className="mb-3 text-3xl">Seu pedido está vazio</h1><p className="mb-6 text-ink-soft">Escolha um prato no cardápio.</p><Link href="/" className="btn">Ver cardápio</Link></div>
   )
