@@ -26,7 +26,7 @@ import {
   User,
 } from '../models/index.js';
 import { toAddressView, toUserView } from '../mappers/user.mapper.js';
-import { BCRYPT_ROUNDS } from './auth.service.js';
+import { BCRYPT_ROUNDS, revokeSessions } from './auth.service.js';
 import { NotificationsService } from './notifications.service.js';
 
 @Injectable()
@@ -71,11 +71,7 @@ export class MeService {
         { passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
       );
       // Como no reset (PRD RF1): trocar a senha derruba as sessões.
-      await m.update(
-        RefreshToken,
-        { userId, usedAt: IsNull() },
-        { usedAt: new Date() },
-      );
+      await revokeSessions(m, userId);
       await this.notifications.passwordChanged(m, user);
     });
   }

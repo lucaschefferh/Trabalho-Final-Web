@@ -9,7 +9,7 @@ Conferência feita: as 49 chamadas do front têm rota no mock, e nenhuma rota do
 
 - Erros no formato do NestJS: `{ statusCode, message, error }`. Mensagens em português, prontas para exibir ao usuário. `409` = conflito de estado (concorrência), `422` = regra de negócio, `403` = sem permissão, `401` = não autenticado.
 - Dinheiro sempre em **centavos inteiros**. Datas de cupom: `AAAA-MM-DD`; demais datas: ISO 8601.
-- Auth: access token JWT no header `Authorization: Bearer`; refresh em cookie `httpOnly` (rotação a cada uso). `POST /auth/refresh` é chamado ao abrir o app.
+- Auth: access token JWT no header `Authorization: Bearer`; refresh em cookie `httpOnly` (rotação a cada uso; o token recém-usado ainda vale por 10 s, para recargas rápidas da página). `POST /auth/refresh` é chamado ao abrir o app.
 - O servidor **recalcula** todo total (nunca confia no valor do front) e repete toda validação do Zod.
 - Login de conta desativada: `403` com a mensagem "Conta desativada…". Login sem e-mail confirmado: `403` com `EMAIL_NAO_CONFIRMADO`.
 

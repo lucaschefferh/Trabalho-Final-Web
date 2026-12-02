@@ -13,6 +13,7 @@ import {
   DataSource,
   type EntityManager,
   IsNull,
+  MoreThan,
   type EntityTarget,
 } from 'typeorm';
 import { durationMs, newId, newToken, sha256 } from '../utils/helpers.js';
@@ -32,6 +33,21 @@ const CONFIRM_TTL = durationMs('15m');
 export const MAX_CODE_ATTEMPTS = 5;
 const RESET_TTL = durationMs('30m');
 const RESEND_INTERVAL = 60_000; // 1 reenvio por minuto
+// O refresh token vale uma vez, mas o navegador pode abandonar a página (recarga rápida) depois de o servidor
+// já ter girado o token, e o cookie novo nunca chega. Por isso o token recém-usado ainda é aceito por esta janela
+// curta; passada ela, volta a valer uma única vez.
+export const REFRESH_GRACE_MS = 10_000;
+
+// Revoga de verdade: expira os refresh tokens do usuário, inclusive os usados há poucos segundos, que a
+// janela de tolerância ainda aceitaria. Usado em troca/redefinição de senha e desativação de conta.
+export const revokeSessions = (m: EntityManager, userId: string) => {
+  const now = new Date();
+  return m.update(
+    RefreshToken,
+    { userId, expiresAt: MoreThan(now) },
+    { usedAt: now, expiresAt: now },
+  );
+};
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
@@ -174,7 +190,9 @@ export class AuthService {
   // Rotação: cada refresh token vale uma única vez.
   async refresh(token: string | undefined): Promise<Session> {
     const session = await this.db.transaction(async (m) => {
-      const userId = token ? await this.consume(m, RefreshToken, token) : null;
+      const userId = token
+        ? await this.consume(m, RefreshToken, token, REFRESH_GRACE_MS)
+        : null;
       const user = userId ? await m.findOneBy(User, { id: userId }) : null;
       if (!user || !user.active || user.deletedAt || !user.emailVerified)
         return null;
@@ -185,7 +203,13 @@ export class AuthService {
   }
 
   async logout(token: string | undefined) {
-    if (token) await this.consume(this.db.manager, RefreshToken, token);
+    if (!token) return;
+    const now = new Date();
+    await this.db.manager.update(
+      RefreshToken,
+      { tokenHash: sha256(token), expiresAt: MoreThan(now) },
+      { usedAt: now, expiresAt: now },
+    );
   }
 
   async forgotPassword(email: string) {
@@ -205,11 +229,7 @@ export class AuthService {
       if (!userId) throw new BadRequestException('Link inválido ou expirado.');
       await m.update(User, { id: userId }, { passwordHash });
       // Redefinir a senha derruba todas as sessões (PRD RF1).
-      await m.update(
-        RefreshToken,
-        { userId, usedAt: IsNull() },
-        { usedAt: new Date() },
-      );
+      await revokeSessions(m, userId);
     });
     return { message: 'Senha redefinida.' };
   }
@@ -282,16 +302,20 @@ export class AuthService {
     m: EntityManager,
     entity: EntityTarget<Token>,
     token: string,
+    graceMs = 0,
   ): Promise<string | null> {
+    const now = new Date();
     const result = await m
       .createQueryBuilder()
       .update(entity)
-      .set({ usedAt: new Date() })
+      // COALESCE: o instante do primeiro uso não desliza, senão a janela se renovaria a cada repetição.
+      .set({ usedAt: () => 'COALESCE("usedAt", :now)' })
       .where(
-        '"tokenHash" = :hash AND "usedAt" IS NULL AND "expiresAt" > :now',
+        '"tokenHash" = :hash AND "expiresAt" > :now AND ("usedAt" IS NULL OR "usedAt" > :graceFrom)',
         {
           hash: sha256(token),
-          now: new Date(),
+          now,
+          graceFrom: new Date(now.getTime() - graceMs),
         },
       )
       .returning('"userId"')

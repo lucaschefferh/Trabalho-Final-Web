@@ -4,10 +4,14 @@ import { DataSource, In, IsNull } from 'typeorm';
 import type { NewStaffDto } from '../dtos/staff.dto.js';
 import { RuleError } from '../errors/rule-error.js';
 import { toStaffView } from '../mappers/staff.mapper.js';
-import { RefreshToken, User } from '../models/index.js';
+import { User } from '../models/index.js';
 import { STAFF_ROLES } from '../types/contract.js';
 import { newId } from '../utils/helpers.js';
-import { BCRYPT_ROUNDS, normalizeEmail } from './auth.service.js';
+import {
+  BCRYPT_ROUNDS,
+  normalizeEmail,
+  revokeSessions,
+} from './auth.service.js';
 
 // Usuários internos (PRD §4).
 @Injectable()
@@ -53,12 +57,7 @@ export class StaffService {
         throw new RuleError(409, 'Você não pode desativar a própria conta.');
       user.active = active;
       await m.update(User, id, { active });
-      if (!active)
-        await m.update(
-          RefreshToken,
-          { userId: id, usedAt: IsNull() },
-          { usedAt: new Date() },
-        );
+      if (!active) await revokeSessions(m, id);
       return toStaffView(user);
     });
   }

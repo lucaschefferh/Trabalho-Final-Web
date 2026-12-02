@@ -70,7 +70,7 @@ function Editor({ initial }: { initial: DeliverySettings }) {
         <p className="mb-4 text-sm text-muted">A taxa vale até a distância indicada. Pedidos além da última faixa são recusados.</p>
         <div className="space-y-2">
           {d.bands.map((b, i) => (
-            <div key={i} className="flex items-center gap-3">
+            <div key={i} className="flex flex-wrap items-center gap-3">
               <span className="w-16 text-sm text-muted">Até</span>
               <input aria-label="Distância em km" type="number" step="0.5" value={b.upToKm} onChange={(e) => edit((x) => ({ ...x, bands: x.bands.map((y, j) => j === i ? { ...y, upToKm: e.target.value } : y) }))} className={`!w-28 ${cell}`} /><span className="text-sm text-muted">km</span>
               <span className="ml-3 text-sm text-muted">taxa R$</span><input aria-label="Taxa em reais" type="number" step="0.01" value={b.fee} onChange={(e) => edit((x) => ({ ...x, bands: x.bands.map((y, j) => j === i ? { ...y, fee: e.target.value } : y) }))} className={`!w-32 ${cell}`} />
