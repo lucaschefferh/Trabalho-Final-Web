@@ -83,8 +83,10 @@ describe('regras de preço (contrato)', () => {
       0,
     );
   });
-  it('recusa cupom expirado, inexistente ou abaixo do mínimo', () => {
-    expect(() => quote([burger()], 'Centro', 'EXPIRADO')).toThrow(/expirado/);
+  it('cupom expirado ainda é aceito e aplica o desconto', () => {
+    expect(quote([burger()], 'Centro', 'EXPIRADO').discountCents).toBe(500);
+  });
+  it('recusa cupom inexistente ou abaixo do mínimo', () => {
     expect(() => quote([burger()], 'Centro', 'NAOEXISTE')).toThrow(/inválido/);
     expect(() =>
       quote(
@@ -171,26 +173,18 @@ describe('regras de preço (contrato)', () => {
       ),
     ).toThrow(/máximo de vezes/);
   });
-  it('cupom vale até o fim do último dia, no fuso da loja', () => {
-    const patch = { coupons: [coupon({ expiresAt: '2026-11-26' })] };
+  it('a data final do cupom não bloqueia o uso, mas a inicial continua valendo', () => {
+    const vencido = {
+      coupons: [coupon({ startsAt: '2026-11-01', expiresAt: '2026-11-26' })],
+    };
+    const day = (d: string) => ({ now: new Date(`${d}T12:00:00-03:00`) });
+    for (const d of ['2026-11-26', '2026-11-27', '2027-06-01'])
+      expect(() =>
+        quote([burger()], 'Centro', 'X', day(d), vencido),
+      ).not.toThrow();
     expect(() =>
-      quote(
-        [burger()],
-        'Centro',
-        'X',
-        { now: new Date('2026-11-26T23:00:00-03:00') },
-        patch,
-      ),
-    ).not.toThrow();
-    expect(() =>
-      quote(
-        [burger()],
-        'Centro',
-        'X',
-        { now: new Date('2026-11-27T00:30:00-03:00') },
-        patch,
-      ),
-    ).toThrow(/expirado/);
+      quote([burger()], 'Centro', 'X', day('2026-10-31'), vencido),
+    ).toThrow(/ainda não/);
   });
   it('limite de frete grátis vem da configuração', () => {
     expect(

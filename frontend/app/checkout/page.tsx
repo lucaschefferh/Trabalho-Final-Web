@@ -120,10 +120,10 @@ export default function CheckoutPage() {
               <>
                 <h2 className="mb-4 flex items-center gap-2 text-xl"><Tag size={20} className="text-brand" />Cupom de desconto</h2>
                 <div className="flex items-center gap-3">
-                  <input aria-label="Código do cupom" placeholder="Digite o código" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} />
-                  <button className="btn-soft shrink-0" onClick={() => setCoupon(couponInput.trim() || undefined)}>Aplicar</button>
+                  <input aria-label="Código do cupom" placeholder="Digite o código" className="uppercase" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} />
+                  <button className="btn-soft shrink-0" onClick={() => { setCoupon(couponInput.trim().toUpperCase() || undefined); setCouponInput('') }}>Aplicar</button>
                 </div>
-                {coupon && <p className="mt-3 flex items-center gap-3 text-sm"><span className="chip-leaf">{coupon}</span><button className="btn-link" onClick={() => { setCoupon(undefined); setCouponInput(''); setShowCoupon(false) }}>Remover</button></p>}
+                {coupon && <p className="mt-3 flex items-center gap-3 text-sm"><span className="chip-leaf uppercase">Cupom aplicado: {coupon}</span><button className="btn-link" onClick={() => { setCoupon(undefined); setCouponInput(''); setShowCoupon(false) }}>Remover</button></p>}
               </>
             ) : (
               <button className="btn-link flex items-center gap-2 text-[15px]" onClick={() => setShowCoupon(true)}><Tag size={18} />Tem um cupom de desconto?</button>

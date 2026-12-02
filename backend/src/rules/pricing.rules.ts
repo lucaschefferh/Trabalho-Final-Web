@@ -83,10 +83,10 @@ export function couponDiscount(
   now: Date,
 ): number {
   if (!coupon || !coupon.active) throw new RuleError(422, 'Cupom inválido.');
-  const today = localDate(now); // vale do início do primeiro dia até o fim do último, no fuso da loja
-  if (today < coupon.startsAt)
+  // Decisão do produto: a data final (`expiresAt`) é só informativa, cupom vencido ainda pode ser usado.
+  // O início continua valendo, no fuso da loja.
+  if (localDate(now) < coupon.startsAt)
     throw new RuleError(422, 'Este cupom ainda não está valendo.');
-  if (today > coupon.expiresAt) throw new RuleError(422, 'Cupom expirado.');
   if (coupon.used >= coupon.maxUses)
     throw new RuleError(422, 'Cupom esgotado.');
   if (usesByCustomer >= coupon.maxUsesPerCustomer)

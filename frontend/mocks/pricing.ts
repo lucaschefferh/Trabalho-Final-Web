@@ -38,7 +38,7 @@ export function quote(lines: OrderLineInput[], neighborhood: string, couponCode?
     const now = ctx.now ?? new Date()
     if (!c || !c.active) throw new RuleError(422, 'Cupom inválido.')
     if (now < new Date(`${c.startsAt}T00:00:00`)) throw new RuleError(422, 'Este cupom ainda não está valendo.')
-    if (now > new Date(`${c.expiresAt}T23:59:59`)) throw new RuleError(422, 'Cupom expirado.') // vale até o fim do último dia
+    // A data final é só informativa: cupom vencido ainda pode ser usado (mesma regra do back-end).
     if (c.used >= c.maxUses) throw new RuleError(422, 'Cupom esgotado.')
     if ((ctx.couponUsesByCustomer ?? 0) >= c.maxUsesPerCustomer) throw new RuleError(422, 'Você já usou este cupom o número máximo de vezes.')
     if (subtotal < c.minOrderCents) throw new RuleError(422, `Pedido mínimo de R$ ${(c.minOrderCents / 100).toFixed(2).replace('.', ',')} para este cupom.`)
