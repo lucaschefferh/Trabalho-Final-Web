@@ -248,8 +248,8 @@ export const menuItems: MenuItemView[] = [
         min: 1,
         max: 1,
         choices: [
-          choice('o18', 'Cola'),
-          choice('o19', 'Cola zero'),
+          choice('o18', 'Coca-Cola'),
+          choice('o19', 'Coca-Cola Zero'),
           choice('o20', 'Guaraná'),
           choice('o21', 'Limão'),
         ],

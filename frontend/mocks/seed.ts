@@ -94,7 +94,7 @@ export const menuItems: MenuItem[] = [
     id: 'i11', categoryId: 'c3', name: 'Refrigerante', description: 'Refrigerante gelado, lata de 350 ml.',
     priceCents: 600, imageUrl: img('soda'), stock: 120, active: true,
     optionGroups: [{ id: 'g8', name: 'Sabor', min: 1, max: 1, choices: [
-      { id: 'o18', name: 'Cola', priceCents: 0 }, { id: 'o19', name: 'Cola zero', priceCents: 0 }, { id: 'o20', name: 'Guaraná', priceCents: 0 }, { id: 'o21', name: 'Limão', priceCents: 0 },
+      { id: 'o18', name: 'Coca-Cola', priceCents: 0 }, { id: 'o19', name: 'Coca-Cola Zero', priceCents: 0 }, { id: 'o20', name: 'Guaraná', priceCents: 0 }, { id: 'o21', name: 'Limão', priceCents: 0 },
     ] }],
     addons: [], removableIngredients: [],
   },
