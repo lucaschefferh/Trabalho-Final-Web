@@ -90,6 +90,45 @@ export const orderDelivered = ({
   button: { label: 'Avaliar pedido', url: `${url}#avaliar` },
 });
 
+// Retirada: este e-mail é o que chama o cliente à loja. Leva o endereço e as orientações do admin.
+export interface PickupMail extends OrderMail {
+  address: string; // "Rua X, 100 · Centro · CEP 00000-000"
+  instructions?: string;
+}
+
+export const orderReadyForPickup = ({
+  number,
+  url,
+  summary,
+  address,
+  instructions,
+}: PickupMail): EmailContent => ({
+  subject: `Pedido #${number} pronto para retirada`,
+  eyebrow: `Pedido #${number}`,
+  title: 'Seu pedido está pronto!',
+  paragraphs: [
+    'Já pode vir buscar. Informe o número do pedido no balcão.',
+    `Retire em: ${address}`,
+    ...(instructions ? [instructions] : []),
+  ],
+  order: summary,
+  button: { label: 'Ver pedido', url },
+  note: 'O pagamento já foi feito: é só retirar.',
+});
+
+export const orderPickedUp = ({
+  number,
+  url,
+  summary,
+}: OrderMail): EmailContent => ({
+  subject: `Pedido #${number} retirado`,
+  eyebrow: `Pedido #${number}`,
+  title: 'Bom apetite!',
+  paragraphs: ['Pedido retirado. Conte como foi a comida.'],
+  order: summary,
+  button: { label: 'Avaliar pedido', url: `${url}#avaliar` },
+});
+
 export const orderCancelled = (
   { number, url, summary }: OrderMail,
   refunded: boolean,

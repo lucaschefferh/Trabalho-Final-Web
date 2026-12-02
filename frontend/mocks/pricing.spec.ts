@@ -75,3 +75,29 @@ describe('regras de preço (contrato para o back-end)', () => {
     store.freeShippingMinCents = antes
   })
 })
+
+describe('retirada na loja (mesmos casos do back-end)', () => {
+  const pickup = { fulfillment: 'RETIRADA' as const }
+  it('não cobra frete: o total é itens menos desconto', () => {
+    const entrega = quote([burger()], 'Centro')
+    const retirada = quote([burger()], 'Centro', undefined, pickup)
+    expect(retirada).toMatchObject({ fulfillment: 'RETIRADA', deliveryFeeCents: 0, freeShipping: false, totalCents: retirada.subtotalCents })
+    expect(entrega.deliveryFeeCents).toBeGreaterThan(0)
+    expect(retirada.totalCents).toBe(entrega.totalCents - entrega.deliveryFeeCents)
+  })
+  it('não exige bairro atendido', () => {
+    for (const bairro of ['Distrito de São Clemente', '', 'Inexistente']) expect(() => quote([burger()], bairro, undefined, pickup)).not.toThrow()
+    expect(() => quote([burger()], 'Inexistente')).toThrow(/Não entregamos/)
+  })
+  it('cupom de desconto vale; o de frete grátis não tem efeito na retirada', () => {
+    const desconto = quote([burger()], 'Centro', 'DESC5', pickup)
+    expect(desconto.discountCents).toBe(500)
+    expect(desconto.totalCents).toBe(desconto.subtotalCents - 500)
+    const frete = quote([burger(2)], 'Centro', 'FRETEGRATIS', pickup)
+    expect(frete).toMatchObject({ freeShipping: false, deliveryFeeCents: 0 })
+  })
+  it('sem informar a forma, o pedido é entrega', () => {
+    expect(quote([burger()], 'Centro').fulfillment).toBe('ENTREGA')
+  })
+})
+

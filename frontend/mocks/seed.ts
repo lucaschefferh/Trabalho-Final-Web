@@ -1,9 +1,10 @@
-import type { Category, Coupon, DeliveryZone, FeeBand, MenuItem, OpeningHour } from '@/lib/types'
+import type { Category, Coupon, DeliveryZone, FeeBand, MenuItem, OpeningHour, PickupInfo } from '@/lib/types'
 
 export const categories: Category[] = [
   { id: 'c1', name: 'Hambúrgueres' },
   { id: 'c2', name: 'Acompanhamentos' },
   { id: 'c3', name: 'Bebidas' },
+  { id: 'c4', name: 'Sobremesas' },
 ]
 
 // Fotos do UI Kit, em /public/food. Ids, preços e grupos de opções são usados pelos testes de preço.
@@ -81,6 +82,40 @@ export const menuItems: MenuItem[] = [
     ] }],
     addons: [], removableIngredients: [],
   },
+  {
+    id: 'i10', categoryId: 'c3', name: 'Água Mineral', description: 'Água mineral gelada, 500 ml.',
+    priceCents: 400, imageUrl: img('water'), stock: 200, active: true,
+    optionGroups: [{ id: 'g7', name: 'Tipo', min: 1, max: 1, choices: [
+      { id: 'o16', name: 'Sem gás', priceCents: 0 }, { id: 'o17', name: 'Com gás', priceCents: 0 },
+    ] }],
+    addons: [], removableIngredients: [],
+  },
+  {
+    id: 'i11', categoryId: 'c3', name: 'Refrigerante', description: 'Refrigerante gelado, lata de 350 ml.',
+    priceCents: 600, imageUrl: img('soda'), stock: 120, active: true,
+    optionGroups: [{ id: 'g8', name: 'Sabor', min: 1, max: 1, choices: [
+      { id: 'o18', name: 'Cola', priceCents: 0 }, { id: 'o19', name: 'Cola zero', priceCents: 0 }, { id: 'o20', name: 'Guaraná', priceCents: 0 }, { id: 'o21', name: 'Limão', priceCents: 0 },
+    ] }],
+    addons: [], removableIngredients: [],
+  },
+  {
+    id: 'i12', categoryId: 'c3', name: 'Chá Gelado', description: 'Chá preto gelado com rodelas de limão, 400 ml.',
+    priceCents: 800, imageUrl: img('iced-tea'), stock: 60, active: true,
+    optionGroups: [{ id: 'g9', name: 'Sabor', min: 1, max: 1, choices: [
+      { id: 'o22', name: 'Limão', priceCents: 0 }, { id: 'o23', name: 'Pêssego', priceCents: 0 },
+    ] }],
+    addons: [], removableIngredients: [],
+  },
+  {
+    id: 'i13', categoryId: 'c4', name: 'Sundae de Chocolate', description: 'Sorvete de creme com calda quente de chocolate e raspas, servido na panelinha.',
+    priceCents: 1600, imageUrl: img('sundae'), stock: 25, active: true,
+    optionGroups: [], addons: [{ id: 'a6', name: 'Calda extra', priceCents: 200 }], removableIngredients: [],
+  },
+  {
+    id: 'i14', categoryId: 'c4', name: 'Cheesecake de Mirtilo', description: 'Fatia de cheesecake cremoso com geleia de mirtilo.',
+    priceCents: 1500, imageUrl: img('cheesecake'), stock: 20, active: true,
+    optionGroups: [], addons: [], removableIngredients: [],
+  },
 ]
 
 // bairro -> distância (km) até a unidade (PRD §5 RF4)
@@ -109,7 +144,11 @@ export const feeBands: FeeBand[] = [
 // Aberto todos os dias, o dia inteiro: a demo funciona a qualquer hora. O admin edita em /admin/horarios.
 const defaultHours: OpeningHour[] = Array.from({ length: 7 }, (_, day) => ({ day, closed: false, open: '00:00', close: '23:59' }))
 // Configurações editáveis pelo admin. Objeto mutável (e não constantes) para a edição valer em todo o mock.
-export const store = { freeShippingMinCents: 8000, hours: defaultHours }
+export const store = {
+  freeShippingMinCents: 8000, hours: defaultHours,
+  // Onde o cliente retira o pedido (o admin edita em /admin/entrega).
+  pickup: { cep: '85892-000', neighborhood: 'Centro', street: 'Avenida Brasil', number: '1000', instructions: 'Retire no balcão e informe o número do pedido.' } as PickupInfo,
+}
 
 const base = { startsAt: '2020-01-01', maxUsesPerCustomer: 10, active: true, used: 0 }
 export const coupons: Coupon[] = [

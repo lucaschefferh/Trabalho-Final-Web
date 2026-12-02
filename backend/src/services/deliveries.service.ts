@@ -16,9 +16,10 @@ export class DeliveriesService {
   ) {}
 
   async queue() {
-    const orders = await this.db
-      .getRepository(Order)
-      .find({ where: { status: 'PRONTO' }, order: { readyAt: 'ASC' } });
+    const orders = await this.db.getRepository(Order).find({
+      where: { status: 'PRONTO', fulfillment: 'ENTREGA' }, // retirada nunca entra na fila
+      order: { readyAt: 'ASC' },
+    });
     const details = await loadDetails(this.db.manager, orders);
     const methods = await this.paymentMethods(this.db.manager, details);
     return details.map((d) => toQueueView(d, methods.get(d.order.id)));
@@ -83,11 +84,18 @@ export class DeliveriesService {
           courierName: user.name,
           statusChangedAt: new Date(),
         })
-        .where(`id = :id AND status = 'PRONTO'`, { id })
+        .where(`id = :id AND status = 'PRONTO' AND fulfillment = 'ENTREGA'`, {
+          id,
+        })
         .execute();
       if (!result.affected) {
-        if (!(await tx.m.existsBy(Order, { id })))
-          throw new RuleError(404, 'Pedido não encontrado.');
+        const found = await tx.m.findOne(Order, {
+          where: { id },
+          select: { id: true, fulfillment: true },
+        });
+        if (!found) throw new RuleError(404, 'Pedido não encontrado.');
+        if (found.fulfillment === 'RETIRADA')
+          throw new RuleError(409, 'Este pedido é para retirada na loja.');
         throw new RuleError(
           409,
           'Este pedido já foi aceito por outro entregador.',

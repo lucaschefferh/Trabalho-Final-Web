@@ -164,6 +164,7 @@ describe('fluxos do contrato', () => {
       body: { addressId: 'ad1', couponCode: 'bemvindo10', lines: [burger(5)] },
     });
     expect(q.body).toEqual({
+      fulfillment: 'ENTREGA',
       subtotalCents: 14000,
       discountCents: 1400,
       deliveryFeeCents: 0,
@@ -511,6 +512,209 @@ describe('fluxos do contrato', () => {
         })
       ).status,
     ).toBe(422);
+  });
+
+  it('retirada: sem frete e sem endereço, nunca chega ao entregador, o e-mail chama o cliente e a cozinha conclui', async () => {
+    // a loja informa onde retirar (público: o checkout mostra antes de pagar)
+    const status = (await t.call('GET', '/store/status')).body;
+    expect(status.pickup).toMatchObject({
+      street: 'Avenida Brasil',
+      number: '1000',
+      neighborhood: 'Centro',
+    });
+
+    // cotação sem frete e sem endereço do cliente; entrega sem endereço continua recusada
+    const q = await t.call('POST', '/orders/quote', {
+      ...client(),
+      body: { fulfillment: 'RETIRADA', lines: [burger(1)] },
+    });
+    expect(q.body).toMatchObject({
+      fulfillment: 'RETIRADA',
+      deliveryFeeCents: 0,
+      freeShipping: false,
+      totalCents: q.body.subtotalCents,
+    });
+    expect(
+      (
+        await t.call('POST', '/orders/quote', {
+          ...client(),
+          body: { lines: [burger()] },
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await t.call('POST', '/orders/quote', {
+          ...client(),
+          body: { fulfillment: 'DRONE', addressId: 'ad1', lines: [burger()] },
+        })
+      ).status,
+    ).toBe(422);
+
+    // pedido de retirada: o "endereço" gravado é o da loja
+    const created = await t.call('POST', '/orders', {
+      ...client(),
+      body: { fulfillment: 'RETIRADA', lines: [burger(1)] },
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const order = created.body;
+    expect(order).toMatchObject({
+      fulfillment: 'RETIRADA',
+      deliveryFeeCents: 0,
+      address: { street: 'Avenida Brasil', number: '1000' },
+    });
+    expect((await pay(order.id)).status).toBe(200);
+
+    await t.call('POST', `/kitchen/orders/${order.id}/start`, kitchen());
+    await t.call('POST', `/kitchen/orders/${order.id}/ready`, kitchen());
+
+    // pronta, a retirada continua na fila da cozinha (esperando o cliente) e some do histórico
+    const waiting = (
+      await t.call('GET', '/kitchen/orders', kitchen())
+    ).body.find((o: { id: string }) => o.id === order.id);
+    expect(waiting).toMatchObject({
+      status: 'PRONTO',
+      fulfillment: 'RETIRADA',
+    });
+    expect(
+      (await t.call('GET', '/kitchen/orders/history', kitchen())).body.map(
+        (o: { id: string }) => o.id,
+      ),
+    ).not.toContain(order.id);
+
+    // nunca chega ao entregador: nem na fila, nem aceitando pelo id
+    expect(
+      (await t.call('GET', '/deliveries/queue', courier())).body.map(
+        (o: { id: string }) => o.id,
+      ),
+    ).not.toContain(order.id);
+    const accept = await t.call(
+      'POST',
+      `/deliveries/${order.id}/accept`,
+      courier(),
+    );
+    expect(accept.status).toBe(409);
+    expect(accept.body.message).toMatch(/retirada/);
+
+    // o e-mail de "pronto" é o que chama o cliente à loja; não existe "saiu para entrega"
+    const mails = await t.db.query(
+      `SELECT subject, body FROM email_outbox WHERE recipient = 'cliente@demo.com' AND subject LIKE '%#${order.number} %' ORDER BY id`,
+    );
+    const ready = mails.find((m: { subject: string }) =>
+      /pronto para retirada/.test(m.subject),
+    );
+    expect(ready.body).toContain('Avenida Brasil, 1000');
+    expect(ready.body).toContain('Retire no balcão');
+    expect(
+      mails.some((m: { subject: string }) =>
+        /saiu para entrega/.test(m.subject),
+      ),
+    ).toBe(false);
+
+    // a cozinha entrega ao cliente no balcão
+    const handed = await t.call(
+      'POST',
+      `/kitchen/orders/${order.id}/handover`,
+      kitchen(),
+    );
+    expect(handed.status).toBe(200);
+    expect(handed.body.status).toBe('ENTREGUE');
+    expect(
+      (await t.call('POST', `/kitchen/orders/${order.id}/handover`, kitchen()))
+        .status,
+    ).toBe(409);
+    expect(
+      (await t.call('GET', `/orders/${order.id}`, client())).body,
+    ).toMatchObject({
+      status: 'ENTREGUE',
+      fulfillment: 'RETIRADA',
+    });
+    expect(
+      (await t.call('GET', '/kitchen/orders/history', kitchen())).body.map(
+        (o: { id: string }) => o.id,
+      ),
+    ).toContain(order.id);
+    const final = await t.db.query(
+      `SELECT subject FROM email_outbox WHERE recipient = 'cliente@demo.com' AND subject LIKE '%#${order.number} %' ORDER BY id DESC LIMIT 1`,
+    );
+    expect(final[0].subject).toMatch(/retirado/);
+    // sem entregador, não há o que avaliar dele
+    expect(
+      (
+        await t.call('POST', `/orders/${order.id}/reviews`, {
+          ...client(),
+          body: { target: 'COURIER', rating: 5 },
+        })
+      ).status,
+    ).toBe(409);
+
+    // pedido de ENTREGA não pode ser "entregue ao cliente" pela cozinha: continua com o entregador
+    const delivery = await create([burger(1)]);
+    await pay(delivery.id);
+    await t.call('POST', `/kitchen/orders/${delivery.id}/start`, kitchen());
+    await t.call('POST', `/kitchen/orders/${delivery.id}/ready`, kitchen());
+    const wrong = await t.call(
+      'POST',
+      `/kitchen/orders/${delivery.id}/handover`,
+      kitchen(),
+    );
+    expect(wrong.status).toBe(409);
+    expect(wrong.body.message).toMatch(/é de entrega/);
+    expect(
+      (await t.call('POST', `/deliveries/${delivery.id}/accept`, courier()))
+        .status,
+    ).toBe(200);
+    expect(
+      (await t.call('POST', `/deliveries/${delivery.id}/deliver`, courier()))
+        .status,
+    ).toBe(200);
+  });
+
+  it('o admin edita o endereço de retirada e o checkout enxerga na hora', async () => {
+    const current = (await t.call('GET', '/admin/delivery', admin())).body;
+    expect(current.pickup).toMatchObject({
+      street: 'Avenida Brasil',
+      number: '1000',
+    });
+    const save = (pickup?: object) =>
+      t.call('PUT', '/admin/delivery', {
+        ...admin(),
+        body: { ...current, ...(pickup ? { pickup } : { pickup: undefined }) },
+      });
+
+    const changed = {
+      ...current.pickup,
+      street: 'Rua Nova',
+      number: '50',
+      instructions: 'Toque a campainha',
+    };
+    expect((await save(changed)).status).toBe(200);
+    expect((await t.call('GET', '/store/status')).body.pickup).toMatchObject({
+      street: 'Rua Nova',
+      number: '50',
+      instructions: 'Toque a campainha',
+    });
+
+    // endereço incompleto ou CEP inválido: recusado, e nada muda
+    expect((await save({ ...changed, street: ' ' })).status).toBe(422);
+    expect((await save({ ...changed, cep: '123' })).status).toBe(422);
+    // quem não envia o endereço de retirada mantém o atual
+    expect((await save()).status).toBe(200);
+    expect((await t.call('GET', '/store/status')).body.pickup.street).toBe(
+      'Rua Nova',
+    );
+
+    // pedidos novos gravam o endereço atual da loja
+    const order = (
+      await t.call('POST', '/orders', {
+        ...client(),
+        body: { fulfillment: 'RETIRADA', lines: [burger(1)] },
+      })
+    ).body;
+    expect(order.address).toMatchObject({ street: 'Rua Nova', number: '50' });
+    await t.call('POST', `/admin/orders/${order.id}/cancel`, admin());
+
+    expect((await save(current.pickup)).status).toBe(200); // restaura para os demais testes
   });
 
   it('exclusão de conta é bloqueada com pedido ativo e depois anonimiza', async () => {

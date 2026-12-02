@@ -49,9 +49,9 @@ export default function AdminResumoPage() {
             onValueChange={(v) => { const preset = PRESETS.find((p) => p.label === v); if (preset) { setFrom(ago(preset.days)); setTo(ago(0)) } }}>
             {PRESETS.map((p) => <ToggleGroupItem key={p.label} value={p.label}>{p.label}</ToggleGroupItem>)}
           </ToggleGroup>
-          <input type="date" aria-label="De" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className="!h-10 !w-40 !rounded-full" />
+          <input type="date" aria-label="De" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className="!h-10 !w-auto !min-w-[11.5rem] !rounded-full" />
           <span className="text-muted">até</span>
-          <input type="date" aria-label="Até" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className="!h-10 !w-40 !rounded-full" />
+          <input type="date" aria-label="Até" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className="!h-10 !w-auto !min-w-[11.5rem] !rounded-full" />
         </div>
       </div>
 

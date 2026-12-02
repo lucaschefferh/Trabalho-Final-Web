@@ -55,3 +55,35 @@ describe('máquina de estados do pedido (PRD §6)', () => {
     ).toBe(false);
   });
 });
+
+describe('retirada na loja: sem entregador', () => {
+  it('a cozinha entrega o pedido pronto ao cliente, e só na retirada', () => {
+    expect(canTransition('PRONTO', 'ENTREGUE', 'COZINHEIRO', 'RETIRADA')).toBe(
+      true,
+    );
+    expect(canTransition('PRONTO', 'ENTREGUE', 'COZINHEIRO', 'ENTREGA')).toBe(
+      false,
+    );
+    expect(canTransition('PRONTO', 'ENTREGUE', 'COZINHEIRO')).toBe(false); // padrão: entrega
+    for (const actor of ['CLIENTE', 'ENTREGADOR', 'ADMIN', 'SISTEMA'] as const)
+      expect(canTransition('PRONTO', 'ENTREGUE', actor, 'RETIRADA')).toBe(
+        false,
+      );
+  });
+
+  it('retirada nunca sai para entrega, e a entrega continua com o entregador', () => {
+    expect(
+      canTransition('PRONTO', 'SAIU_PARA_ENTREGA', 'ENTREGADOR', 'RETIRADA'),
+    ).toBe(false);
+    expect(
+      canTransition('PRONTO', 'SAIU_PARA_ENTREGA', 'ENTREGADOR', 'ENTREGA'),
+    ).toBe(true);
+  });
+
+  it('cancelamento não depende da forma de atendimento', () => {
+    for (const f of ['ENTREGA', 'RETIRADA'] as const) {
+      expect(canTransition('PRONTO', 'CANCELADO', 'COZINHEIRO', f)).toBe(true);
+      expect(canTransition('PAGO', 'CANCELADO', 'CLIENTE', f)).toBe(true);
+    }
+  });
+});

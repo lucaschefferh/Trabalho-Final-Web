@@ -1,6 +1,7 @@
 import { Column, Entity, ForeignKey, Generated, Index, Unique } from 'typeorm';
 import type {
   AddressView,
+  Fulfillment,
   OrderStatus,
   PaymentStatus,
 } from '../types/contract.js';
@@ -34,7 +35,10 @@ export class Order {
   @bool(false) freeShipping: boolean;
   @int() totalCents: number;
   @textOpt() couponCode: string | null;
-  @Column({ type: 'jsonb' }) address: AddressView; // cópia no momento da compra
+  @Column({ type: 'varchar', length: 10, default: 'ENTREGA' })
+  fulfillment: Fulfillment;
+  // Cópia no momento da compra: o endereço do cliente (ENTREGA) ou o da loja (RETIRADA).
+  @Column({ type: 'jsonb' }) address: AddressView;
   @timestampOpt() expiresAt: Date | null;
   @timestampOpt() paidAt: Date | null;
   @timestampOpt() readyAt: Date | null;

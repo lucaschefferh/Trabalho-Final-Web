@@ -34,7 +34,7 @@ services:
       API_PROXY: http://backend:3000
       NEXT_PUBLIC_USE_MOCKS: "false"
     ports: ["5173:5173"]
-    volumes: ["./frontend/app:/app/app", "./frontend/lib:/app/lib", "./frontend/schemas:/app/schemas", "./frontend/mocks:/app/mocks", "./frontend/components:/app/components", "./frontend/hooks:/app/hooks"]
+    volumes: ["./frontend/app:/app/app", "./frontend/lib:/app/lib", "./frontend/schemas:/app/schemas", "./frontend/mocks:/app/mocks", "./frontend/components:/app/components", "./frontend/hooks:/app/hooks", "./frontend/public:/app/public"]
     depends_on: [backend]
 
 volumes:

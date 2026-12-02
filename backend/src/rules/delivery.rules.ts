@@ -19,5 +19,12 @@ export function validateDelivery(d: DeliverySettingsDto): string | null {
     return 'Há bairros com o mesmo nome.';
   const ids = d.zones.map((z) => z.id).filter(Boolean);
   if (new Set(ids).size !== ids.length) return 'Há bairros repetidos.';
+  if (
+    d.pickup &&
+    (!d.pickup.street.trim() ||
+      !d.pickup.number.trim() ||
+      !d.pickup.neighborhood.trim())
+  )
+    return 'Informe rua, número e bairro do endereço de retirada.';
   return null;
 }

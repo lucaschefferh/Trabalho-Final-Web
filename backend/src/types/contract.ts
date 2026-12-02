@@ -17,6 +17,9 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type PaymentStatus = 'PENDENTE' | 'APROVADO' | 'RECUSADO' | 'ESTORNADO';
 export type PaymentMethod = 'PIX' | 'CARTAO';
 export type ReviewTarget = 'ORDER' | 'COURIER';
+// ENTREGA: o entregador leva ao endereço. RETIRADA: o cliente busca na loja (sem frete e sem entregador).
+export const FULFILLMENTS = ['ENTREGA', 'RETIRADA'] as const;
+export type Fulfillment = (typeof FULFILLMENTS)[number];
 
 export interface Choice {
   id: string;
@@ -56,6 +59,7 @@ export interface OrderLineInput {
 }
 
 export interface Quote {
+  fulfillment: Fulfillment;
   subtotalCents: number;
   discountCents: number;
   deliveryFeeCents: number;
@@ -71,6 +75,16 @@ export interface AddressView {
   street: string;
   number: string;
   complement?: string;
+}
+
+// Onde o cliente retira o pedido: endereço da loja e orientações (editáveis pelo admin).
+export interface PickupInfo {
+  cep: string;
+  neighborhood: string;
+  street: string;
+  number: string;
+  complement?: string;
+  instructions?: string;
 }
 
 export interface OpeningHourView {

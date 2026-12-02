@@ -1,5 +1,5 @@
 import { RuleError } from '../../src/errors/rule-error.js';
-import type { OrderLineInput } from '../../src/types/contract.js';
+import type { Fulfillment, OrderLineInput } from '../../src/types/contract.js';
 import * as data from '../../src/database/seed-data.js';
 import {
   type Catalog,
@@ -20,7 +20,11 @@ const quote = (
   lines: OrderLineInput[],
   neighborhood: string,
   code?: string,
-  ctx?: { couponUsesByCustomer?: number; now?: Date },
+  ctx?: {
+    couponUsesByCustomer?: number;
+    now?: Date;
+    fulfillment?: Fulfillment;
+  },
   patch?: Partial<Catalog>,
 ) => quoteWith(catalog(patch), lines, neighborhood, code, ctx);
 
@@ -191,5 +195,51 @@ describe('regras de preço (contrato)', () => {
       quote([burger()], 'Centro', undefined, {}, { freeShippingMinCents: 1000 })
         .freeShipping,
     ).toBe(true);
+  });
+});
+
+describe('retirada na loja', () => {
+  const pickup = { fulfillment: 'RETIRADA' as const };
+
+  it('não cobra frete: o total é itens menos desconto', () => {
+    const entrega = quote([burger()], 'Centro');
+    const retirada = quote([burger()], 'Centro', undefined, pickup);
+    expect(retirada).toMatchObject({
+      fulfillment: 'RETIRADA',
+      deliveryFeeCents: 0,
+      freeShipping: false,
+      totalCents: retirada.subtotalCents,
+    });
+    expect(entrega.deliveryFeeCents).toBeGreaterThan(0);
+    expect(retirada.totalCents).toBe(
+      entrega.totalCents - entrega.deliveryFeeCents,
+    );
+  });
+
+  it('não exige bairro atendido (nem bairro nenhum)', () => {
+    for (const bairro of ['Distrito de São Clemente', '', 'Inexistente'])
+      expect(() => quote([burger()], bairro, undefined, pickup)).not.toThrow();
+    expect(() => quote([burger()], 'Inexistente')).toThrow(/Não entregamos/);
+  });
+
+  it('cupom de desconto continua valendo; o benefício de frete grátis não tem efeito', () => {
+    const comDesconto = quote([burger()], 'Centro', 'DESC5', pickup);
+    expect(comDesconto.discountCents).toBe(500);
+    expect(comDesconto.totalCents).toBe(comDesconto.subtotalCents - 500);
+    const freteGratis = {
+      coupons: [coupon({ code: 'FG', value: 0, freeShipping: true })],
+    };
+    const q = quote(
+      [burger()],
+      'Centro',
+      'FG',
+      { fulfillment: 'RETIRADA' },
+      freteGratis,
+    );
+    expect(q).toMatchObject({ freeShipping: false, deliveryFeeCents: 0 });
+  });
+
+  it('sem informar a forma, o pedido é entrega', () => {
+    expect(quote([burger()], 'Centro').fulfillment).toBe('ENTREGA');
   });
 });

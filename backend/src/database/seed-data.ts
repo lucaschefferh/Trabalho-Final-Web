@@ -8,6 +8,7 @@ export const categories = [
   { id: 'c1', name: 'Hambúrgueres' },
   { id: 'c2', name: 'Acompanhamentos' },
   { id: 'c3', name: 'Bebidas' },
+  { id: 'c4', name: 'Sobremesas' },
 ];
 
 const img = (name: string) => `/food/${name}.jpg`; // fotos servidas pelo front
@@ -210,6 +211,101 @@ export const menuItems: MenuItemView[] = [
     addons: [],
     removableIngredients: [],
   },
+  {
+    id: 'i10',
+    categoryId: 'c3',
+    name: 'Água Mineral',
+    description: 'Água mineral gelada, 500 ml.',
+    priceCents: 400,
+    imageUrl: img('water'),
+    stock: 200,
+    active: true,
+    optionGroups: [
+      {
+        id: 'g7',
+        name: 'Tipo',
+        min: 1,
+        max: 1,
+        choices: [choice('o16', 'Sem gás'), choice('o17', 'Com gás')],
+      },
+    ],
+    addons: [],
+    removableIngredients: [],
+  },
+  {
+    id: 'i11',
+    categoryId: 'c3',
+    name: 'Refrigerante',
+    description: 'Refrigerante gelado, lata de 350 ml.',
+    priceCents: 600,
+    imageUrl: img('soda'),
+    stock: 120,
+    active: true,
+    optionGroups: [
+      {
+        id: 'g8',
+        name: 'Sabor',
+        min: 1,
+        max: 1,
+        choices: [
+          choice('o18', 'Cola'),
+          choice('o19', 'Cola zero'),
+          choice('o20', 'Guaraná'),
+          choice('o21', 'Limão'),
+        ],
+      },
+    ],
+    addons: [],
+    removableIngredients: [],
+  },
+  {
+    id: 'i12',
+    categoryId: 'c3',
+    name: 'Chá Gelado',
+    description: 'Chá preto gelado com rodelas de limão, 400 ml.',
+    priceCents: 800,
+    imageUrl: img('iced-tea'),
+    stock: 60,
+    active: true,
+    optionGroups: [
+      {
+        id: 'g9',
+        name: 'Sabor',
+        min: 1,
+        max: 1,
+        choices: [choice('o22', 'Limão'), choice('o23', 'Pêssego')],
+      },
+    ],
+    addons: [],
+    removableIngredients: [],
+  },
+  {
+    id: 'i13',
+    categoryId: 'c4',
+    name: 'Sundae de Chocolate',
+    description:
+      'Sorvete de creme com calda quente de chocolate e raspas, servido na panelinha.',
+    priceCents: 1600,
+    imageUrl: img('sundae'),
+    stock: 25,
+    active: true,
+    optionGroups: [],
+    addons: [choice('a6', 'Calda extra', 200)],
+    removableIngredients: [],
+  },
+  {
+    id: 'i14',
+    categoryId: 'c4',
+    name: 'Cheesecake de Mirtilo',
+    description: 'Fatia de cheesecake cremoso com geleia de mirtilo.',
+    priceCents: 1500,
+    imageUrl: img('cheesecake'),
+    stock: 20,
+    active: true,
+    optionGroups: [],
+    addons: [],
+    removableIngredients: [],
+  },
 ];
 
 // bairro → distância (km) até a unidade
@@ -235,6 +331,17 @@ export const feeBands = [
   { upToKm: 8, feeCents: 1200 },
 ];
 export const freeShippingMinCents = 8000;
+
+// Onde o cliente retira o pedido na loja. O admin edita em /admin/entrega.
+export const pickup = {
+  cep: '85892-000',
+  neighborhood: 'Centro',
+  street: 'Avenida Brasil',
+  number: '1000',
+  complement: null as string | null,
+  instructions: 'Retire no balcão e informe o número do pedido.' as
+    string | null,
+};
 
 // Aberto o dia todo, para a demonstração funcionar a qualquer hora. O admin edita em /admin/horarios.
 export const openingHours: OpeningHourView[] = Array.from(

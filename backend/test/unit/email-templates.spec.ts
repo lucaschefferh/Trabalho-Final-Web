@@ -89,4 +89,36 @@ describe('e-mails', () => {
     expect(mail.text).toContain('Se não foi você');
     expect(mail.html).toContain('http://app/login');
   });
+
+  it('e-mail de pronto para retirada leva o endereço e as orientações da loja', () => {
+    const mail = renderEmail(
+      messages.orderReadyForPickup({
+        ...order,
+        address: 'Avenida Brasil, 1000 · Centro · CEP 85892-000',
+        instructions: 'Retire no balcão',
+      }),
+    );
+    expect(mail.subject).toBe('Pedido #1001 pronto para retirada');
+    for (const part of [mail.text, mail.html]) {
+      expect(part).toContain('Avenida Brasil, 1000');
+      expect(part).toContain('Retire no balcão');
+      expect(part).toContain(order.url);
+    }
+    expect(mail.html).not.toContain('A caminho'); // sem barra de etapas de entrega
+  });
+
+  it('sem orientações cadastradas, o e-mail de retirada continua válido', () => {
+    const mail = renderEmail(
+      messages.orderReadyForPickup({ ...order, address: 'Rua A, 1' }),
+    );
+    expect(mail.text).toContain('Rua A, 1');
+    expect(mail.text).not.toContain('undefined');
+  });
+
+  it('e-mail de retirado convida a avaliar, sem falar em entregador', () => {
+    const mail = renderEmail(messages.orderPickedUp(order));
+    expect(mail.subject).toBe('Pedido #1001 retirado');
+    expect(mail.html).toContain('#avaliar');
+    expect(mail.text.toLowerCase()).not.toContain('entregador');
+  });
 });

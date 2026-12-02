@@ -39,8 +39,8 @@ export default function AdminPedidosPage() {
             <li key={o.id} className="rounded-[20px] bg-white p-5 shadow-card">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-lg font-bold">#{o.number} <span className="ml-2 align-middle"><StatusBadge status={o.status} /></span></p>
-                  <p className="text-sm text-muted">{o.customerName} · {o.neighborhood} · {new Date(o.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}{o.courierName && ` · entregador: ${o.courierName}`}</p>
+                  <p className="text-lg font-bold">#{o.number} <span className="ml-2 align-middle"><StatusBadge status={o.status} fulfillment={o.fulfillment} /></span></p>
+                  <p className="text-sm text-muted">{o.customerName} · {o.fulfillment === 'RETIRADA' ? 'Retirada na loja' : o.neighborhood} · {new Date(o.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}{o.courierName && ` · entregador: ${o.courierName}`}</p>
                 </div>
                 <div className="text-right"><p className="text-lg font-bold text-brand">{brl(o.totalCents)}</p><p className="text-xs text-muted">pagamento: {o.paymentStatus.toLowerCase()}{o.couponCode && ` · cupom ${o.couponCode}`}</p></div>
               </div>

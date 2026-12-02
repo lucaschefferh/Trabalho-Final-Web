@@ -27,7 +27,7 @@ const load = (): Db => {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const d = { ...fresh(), ...(JSON.parse(raw) as Db) }
-      for (const o of d.orders) o.reviews ??= [] // pedidos gravados antes do RF9
+      for (const o of d.orders) { o.reviews ??= []; o.fulfillment ??= 'ENTREGA' } // pedidos gravados antes do RF9 e da retirada
       return d
     }
   } catch { /* ignora */ }

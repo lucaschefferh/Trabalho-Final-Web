@@ -3,7 +3,7 @@
 import { Eye, EyeOff, Minus, Plus, Star } from 'lucide-react'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { HttpError } from '@/lib/api'
-import type { OrderStatus } from '@/lib/types'
+import type { Fulfillment, OrderStatus } from '@/lib/types'
 
 export const statusLabel: Record<OrderStatus, string> = {
   AGUARDANDO_PAGAMENTO: 'Aguardando pagamento', PAGO: 'Pago', EM_PREPARO: 'Em preparo', PRONTO: 'Pronto',
@@ -16,8 +16,13 @@ const statusStyle: Record<OrderStatus, string> = {
   ENTREGUE: 'bg-leaf-soft text-leaf-deep', CANCELADO: 'bg-sand-3 text-muted',
 }
 
-export const StatusBadge = ({ status }: { status: OrderStatus }) =>
-  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${statusStyle[status]}`}>{statusLabel[status]}</span>
+// Na retirada não há entregador: o pedido fica "pronto para retirada" e termina em "retirado".
+const pickupLabel: Partial<Record<OrderStatus, string>> = { PRONTO: 'Pronto para retirada', ENTREGUE: 'Retirado' }
+export const statusText = (status: OrderStatus, fulfillment?: Fulfillment) =>
+  (fulfillment === 'RETIRADA' && pickupLabel[status]) || statusLabel[status]
+
+export const StatusBadge = ({ status, fulfillment }: { status: OrderStatus; fulfillment?: Fulfillment }) =>
+  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${statusStyle[status]}`}>{statusText(status, fulfillment)}</span>
 
 export const errMsg = (e: unknown) => e instanceof HttpError ? e.message : 'Não foi possível concluir. Tente novamente.'
 

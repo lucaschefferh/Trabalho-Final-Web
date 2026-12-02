@@ -52,6 +52,7 @@ export const kitchenService = {
   history: () => get<KitchenHistoryOrder[]>('/kitchen/orders/history'),
   start: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/start`),
   ready: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/ready`),
+  handover: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/handover`), // retirada: entrega o pedido pronto ao cliente
   cancel: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/cancel`),
 }
 

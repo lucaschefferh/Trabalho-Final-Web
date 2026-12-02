@@ -246,7 +246,7 @@ Tabelas independentes: `delivery_zones` (bairros e km), `delivery_fee_bands` (fa
 | `users` | Nome, e-mail, telefone, `passwordHash` (bcrypt), `role`, `emailVerified`, `active` e `deletedAt` (anonimização por exclusão de conta) |
 | `addresses` | Endereços salvos do cliente (CEP, bairro, rua, número) |
 | `categories`, `menu_items` | Cardápio. O item guarda grupos de opções, adicionais e ingredientes removíveis; `stock` é por item |
-| `orders` | Pedido com `number` sequencial, `status`, `paymentStatus`, valores em centavos, cupom, `courierId` e carimbos (`expiresAt`, `paidAt`, `readyAt`…). O **endereço é copiado** como `jsonb` no momento da compra |
+| `orders` | Pedido com `number` sequencial, `status`, `paymentStatus`, valores em centavos, cupom, `courierId` e carimbos (`expiresAt`, `paidAt`, `readyAt`…). `fulfillment` (`ENTREGA` ou `RETIRADA`). O **endereço é copiado** como `jsonb` no momento da compra |
 | `order_lines` | Cada linha guarda um **retrato** do item (nome, preço, opções, adicionais, ingredientes removidos). `itemId` **não tem chave estrangeira**: o histórico não muda quando o preço ou o item mudam |
 | `order_status_history` | Cada transição: de, para, quando e quem (`Sistema` quando automático) |
 | `payments` | Tentativas de pagamento (`APROVADO`, `RECUSADO`, `ESTORNADO`) com a referência do gateway. Tentativa recusada continua registrada |
@@ -276,7 +276,8 @@ stateDiagram-v2
     PAGO --> CANCELADO: cliente, cozinha ou admin
     EM_PREPARO --> PRONTO: cozinha conclui
     EM_PREPARO --> CANCELADO: cozinha ou admin
-    PRONTO --> SAIU_PARA_ENTREGA: entregador aceita
+    PRONTO --> SAIU_PARA_ENTREGA: entregador aceita (só entrega)
+    PRONTO --> ENTREGUE: cozinha entrega ao cliente (só retirada)
     PRONTO --> CANCELADO: cozinha ou admin
     SAIU_PARA_ENTREGA --> ENTREGUE: entregador conclui
     SAIU_PARA_ENTREGA --> CANCELADO: admin
@@ -294,7 +295,9 @@ A tabela de transições mora em `rules/order-state.rules.ts` e **qualquer trans
 | Pagar (`POST /orders/:id/pay`) | Numa transação: baixa o estoque, consome o cupom, cobra no gateway e grava o pagamento. Se aprovado, vai para `PAGO`, zera a expiração, registra o histórico, enfileira o e-mail e publica o evento `order.new` |
 | Pagamento recusado | A reserva de estoque e cupom é desfeita (savepoint), mas a tentativa recusada continua registrada. Resposta 402 |
 | Iniciar e concluir preparo | `PAGO → EM_PREPARO → PRONTO`; o evento `order.ready` chega aos entregadores |
-| Aceitar entrega | `UPDATE … WHERE status = 'PRONTO'`: o primeiro entregador vence; os demais recebem 409 |
+| Aceitar entrega | `UPDATE … WHERE status = 'PRONTO' AND fulfillment = 'ENTREGA'`: o primeiro entregador vence; os demais recebem 409, e pedido de retirada recebe 409 "é para retirada na loja" |
+| Retirada: pronto | `PRONTO` não gera `order.ready` (o entregador não é avisado) e envia o e-mail "pedido pronto para retirada", com o endereço e as orientações da loja. O pedido continua na fila da cozinha até o cliente chegar |
+| Retirada: entregar ao cliente | `POST /kitchen/orders/:id/handover` (só a cozinha): `PRONTO → ENTREGUE`, mostrado ao cliente como "Retirado". E-mail "retirado", com convite para avaliar (sem avaliação de entregador) |
 | Entregar | Só o entregador atribuído. E-mail "entregue", com convite para avaliar |
 | Cancelar (já pago) | Devolve o estoque, libera o cupom, estorna no gateway, marca o pagamento como `ESTORNADO` |
 | Expirar | Pedido sem pagamento em 15 min vira `CANCELADO` por "Sistema"; nada a devolver, porque nada foi baixado |
@@ -358,6 +361,7 @@ bairro  →  distância (km)  →  primeira faixa com km <= upToKm  →  taxa
 - Bairro fora da última faixa: 422 "Não entregamos neste endereço."
 - **Frete grátis** quando o subtotal **depois do desconto** é ≥ o mínimo configurado (padrão R$ 80,00), ou quando o cupom dá frete grátis.
 - Tudo é configurável em `/admin/entrega`, sem mexer no código.
+- **Retirada na loja** (primeira escolha do checkout, antes do endereço e do pagamento): sem taxa, sem endereço do cliente, sem exigir bairro atendido; o desconto de cupom continua valendo e o benefício de frete grátis do cupom não tem efeito. O pedido guarda o endereço da loja do momento da compra, e o endereço e as orientações de retirada são editados em `/admin/entrega`. Pedido de retirada nunca entra na fila do entregador.
 
 **Dados de demonstração (seed)**: bairros de Santa Helena (PR). As distâncias são **estimativas** a partir do Centro.
 
@@ -515,7 +519,7 @@ flowchart LR
     R -->|"5 tentativas"| X["FALHOU"]
 ```
 
-**E-mails enviados**: confirmação de conta (código), recuperação de senha, senha alterada, pedido confirmado (pago), saiu para entrega, entregue (com convite para avaliar) e cancelado/estornado.
+**E-mails enviados**: confirmação de conta (código), recuperação de senha, senha alterada, pedido confirmado (pago), pronto para retirada (só retirada), saiu para entrega (só entrega), entregue ou retirado (com convite para avaliar) e cancelado/estornado.
 
 | Estado | Significado |
 |---|---|
@@ -658,6 +662,7 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 | `docker compose up -d` | Sobe tudo |
 | `docker compose exec backend pnpm seed` | Cria os dados de demonstração |
 | `docker compose exec backend pnpm seed --reset` | Apaga tudo e recria os dados |
+| `docker compose exec backend pnpm seed --menu` | Só acrescenta ao cardápio os itens do seed que o banco ainda não tem; não altera nem apaga nada (um item do seed que o admin tenha excluído volta) |
 | `docker compose down` | Derruba os contêineres e **mantém** o volume do banco |
 | `docker compose down -v` | Derruba e **apaga** o banco |
 | `pnpm install` / `pnpm dev` / `pnpm seed` | Fluxo sem Docker (PostgreSQL local na porta 5433) |
@@ -668,7 +673,7 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 
 - **Usuários** (senha `123456`): `cliente@demo.com`, `cozinha@demo.com`, `entregador@demo.com`, `entregador2@demo.com`, `admin@demo.com`.
 - **Cupons**: `BEMVINDO10` (10%, pedido mínimo), `FRETEGRATIS`, `DESC5` (valor fixo) e `EXPIRADO` (data final no passado, mas ainda aceito).
-- **Cardápio** com categorias, fotos, opções obrigatórias, adicionais e ingredientes removíveis; **bairros e faixas** de Santa Helena (seção 7.3); loja aberta o dia todo.
+- **Cardápio** com 14 itens em 4 categorias (hambúrgueres, acompanhamentos, bebidas e sobremesas), fotos, opções obrigatórias, adicionais e ingredientes removíveis; **bairros e faixas** de Santa Helena (seção 7.3); loja aberta o dia todo.
 
 ---
 
@@ -676,10 +681,10 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 
 | Tipo | Ferramenta | Onde | Comando |
 |---|---|---|---|
-| Unitários do back (19 arquivos, 109 testes) | Vitest | `backend/test/unit/` | `pnpm --filter backend test` |
+| Unitários do back (22 arquivos, 145 testes) | Vitest | `backend/test/unit/` | `pnpm --filter backend test` |
 | e2e do back (fluxos e matriz de papéis) | Vitest + PostgreSQL | `backend/test/e2e/` | `pnpm test:e2e` (usa o banco `delivery_test`, apagado a cada execução) |
 | Coleção Postman | Newman | `backend/test/postman/` | `pnpm test:postman` (com a API rodando) |
-| Unitários do front (6 arquivos, 46 testes) | Vitest | `frontend/mocks/*.spec.ts`, `frontend/test/unit/` | `pnpm --filter frontend test` |
+| Unitários do front (6 arquivos, 50 testes) | Vitest | `frontend/mocks/*.spec.ts`, `frontend/test/unit/` | `pnpm --filter frontend test` |
 | Componentes do front | Playwright (Google Chrome) | `frontend/test/components/` | `pnpm test:ui` |
 
 - Os testes de preço, horário e avaliação do front (`frontend/mocks/*.spec.ts`) e do back (`backend/test/unit/*.rules.spec.ts`) cobrem **os mesmos casos**: são o contrato executável entre as duas pontas.

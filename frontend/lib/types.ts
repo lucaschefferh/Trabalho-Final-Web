@@ -58,11 +58,16 @@ export interface MenuItem {
   removableIngredients: string[]
 }
 export interface MenuResponse { categories: Category[]; items: MenuItem[] }
+// ENTREGA: o entregador leva ao endereço. RETIRADA: o cliente busca na loja (sem frete e sem entregador).
+export type Fulfillment = 'ENTREGA' | 'RETIRADA'
+// Onde o cliente retira o pedido: endereço da loja e orientações (o admin edita em /admin/entrega).
+export interface PickupInfo { cep: string; neighborhood: string; street: string; number: string; complement?: string; instructions?: string }
 export interface StoreStatus {
   open: boolean
   message?: string
   freeShippingMinCents: number
   minDeliveryFeeCents: number // menor taxa das faixas: mostra a taxa antes do checkout
+  pickup: PickupInfo
 }
 
 // ---------- Pedido (RF3/RF4/RF5/RF8) ----------
@@ -74,8 +79,9 @@ export interface OrderLineInput {
   removedIngredients: string[]
   note?: string
 }
-export interface QuoteInput { lines: OrderLineInput[]; addressId: string; couponCode?: string }
+export interface QuoteInput { lines: OrderLineInput[]; fulfillment?: Fulfillment; addressId?: string; couponCode?: string } // retirada não leva endereço
 export interface Quote {
+  fulfillment: Fulfillment
   subtotalCents: number
   discountCents: number
   deliveryFeeCents: number
@@ -127,7 +133,7 @@ export interface OrderStatusEvent { orderId: string; status: OrderStatus }
 
 // ---------- Cozinha (RF6) e entregas (RF7): visões enxutas, sem dados pessoais do cliente ----------
 // A cozinha vê só o primeiro nome do cliente (`customerName`), nunca endereço nem telefone.
-export type KitchenOrder = Pick<Order, 'id' | 'number' | 'status' | 'customerName' | 'lines' | 'history'> & { paidAt: string }
+export type KitchenOrder = Pick<Order, 'id' | 'number' | 'status' | 'customerName' | 'fulfillment' | 'lines' | 'history'> & { paidAt: string }
 export type KitchenHistoryOrder = KitchenOrder & { statusChangedAt: string }
 
 export type DeliveryOrder = Pick<Order, 'id' | 'number' | 'status' | 'lines' | 'history' | 'subtotalCents' | 'discountCents' | 'deliveryFeeCents' | 'freeShipping' | 'totalCents' | 'couponCode'> & {
@@ -146,7 +152,7 @@ export type DeliveryOrder = Pick<Order, 'id' | 'number' | 'status' | 'lines' | '
 export interface OpeningHour { day: number; closed: boolean; open: string; close: string } // day: 0=domingo … 6=sábado; "HH:MM"; close <= open = vira a meia-noite
 export interface FeeBand { upToKm: number; feeCents: number }
 export interface DeliveryZone { id: string; name: string; km: number; cepPrefix?: string }
-export interface DeliverySettings { freeShippingMinCents: number; bands: FeeBand[]; zones: DeliveryZone[] }
+export interface DeliverySettings { freeShippingMinCents: number; bands: FeeBand[]; zones: DeliveryZone[]; pickup: PickupInfo }
 
 export interface Coupon {
   id: string
@@ -175,7 +181,7 @@ export interface NewStaff { name: string; email: string; password: string; role:
 // Visão do admin sobre um pedido: operação, sem e-mail nem telefone do cliente (LGPD).
 export interface AdminOrder {
   id: string; number: number; status: OrderStatus; paymentStatus: PaymentStatus; totalCents: number; createdAt: string
-  customerName: string; courierName?: string; neighborhood: string; couponCode?: string; lines: OrderLine[]
+  customerName: string; fulfillment: Fulfillment; courierName?: string; neighborhood: string; couponCode?: string; lines: OrderLine[]
 }
 
 export interface Report {

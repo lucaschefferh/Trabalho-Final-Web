@@ -1,4 +1,4 @@
-import type { MenuItem, OrderLineInput, Quote } from '@/lib/types'
+import type { Fulfillment, MenuItem, OrderLineInput, Quote } from '@/lib/types'
 import { coupons, feeBands, menuItems, store, zones } from './seed'
 
 export class RuleError extends Error {
@@ -23,7 +23,7 @@ export function validateLine(item: MenuItem | undefined, line: OrderLineInput): 
 }
 
 // Regras do PRD: desconto só sobre itens; frete grátis medido após o desconto; um cupom por pedido.
-export function quote(lines: OrderLineInput[], neighborhood: string, couponCode?: string, ctx: { couponUsesByCustomer?: number; now?: Date } = {}): Quote {
+export function quote(lines: OrderLineInput[], neighborhood: string, couponCode?: string, ctx: { couponUsesByCustomer?: number; now?: Date; fulfillment?: Fulfillment } = {}): Quote {
   if (lines.length === 0) throw new RuleError(422, 'Carrinho vazio.')
   const subtotal = lines.reduce((s, l) => {
     const item = validateLine(menuItems.find((m) => m.id === l.itemId), l)
@@ -48,11 +48,15 @@ export function quote(lines: OrderLineInput[], neighborhood: string, couponCode?
     appliedCode = c.code
   }
 
+  // Retirada na loja: sem frete, sem zona de entrega e sem benefício de frete grátis (não há o que abater).
+  if (ctx.fulfillment === 'RETIRADA')
+    return { fulfillment: 'RETIRADA', subtotalCents: subtotal, discountCents: discount, deliveryFeeCents: 0, freeShipping: false, totalCents: subtotal - discount, couponCode: appliedCode }
+
   const zone = zones.find((z) => z.name === neighborhood)
   const band = zone && feeBands.find((b) => zone.km <= b.upToKm)
   if (!zone || !band) throw new RuleError(422, 'Não entregamos neste endereço.')
   const freeShipping = couponFreeShipping || subtotal - discount >= store.freeShippingMinCents
   const deliveryFeeCents = freeShipping ? 0 : band.feeCents
 
-  return { subtotalCents: subtotal, discountCents: discount, deliveryFeeCents, freeShipping, totalCents: subtotal - discount + deliveryFeeCents, couponCode: appliedCode }
+  return { fulfillment: 'ENTREGA', subtotalCents: subtotal, discountCents: discount, deliveryFeeCents, freeShipping, totalCents: subtotal - discount + deliveryFeeCents, couponCode: appliedCode }
 }

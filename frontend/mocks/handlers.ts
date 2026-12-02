@@ -1,5 +1,5 @@
 import { http, HttpResponse, sse } from 'msw'
-import type { Address, DeliveryOrder, KitchenHistoryOrder, KitchenOrder, LoginResponse, Order, OrderLineInput, PaymentMethod, QuoteInput, RegisterInput, ReviewInput, Role, User } from '@/lib/types'
+import type { Address, DeliveryOrder, Fulfillment, KitchenHistoryOrder, KitchenOrder, LoginResponse, Order, OrderLineInput, PaymentMethod, QuoteInput, RegisterInput, ReviewInput, Role, User } from '@/lib/types'
 import { bus, db, getRefreshUser, publish, save, setRefreshUser, uid } from './db'
 import { quote, RuleError, unitPrice, validateLine } from './pricing'
 import { adminHandlers } from './admin'
@@ -54,6 +54,12 @@ const customerPhone = (o: Order) => {
 }
 const enteredAt = (o: Order, st: Order['status']) => [...o.history].reverse().find((h) => h.to === st)?.at ?? o.createdAt
 
+// Entrega: o endereço precisa ser do cliente. Retirada: o "endereço" do pedido é o da loja (sem id).
+const deliveryTarget = (b: QuoteInput, userId: string): { fulfillment: Fulfillment; address: Address } | null => {
+  if (b.fulfillment === 'RETIRADA') return { fulfillment: 'RETIRADA', address: { id: '', ...store.pickup } }
+  const address = b.addressId ? db.addresses[userId]?.find((a) => a.id === b.addressId) : undefined
+  return address ? { fulfillment: 'ENTREGA', address } : null
+}
 // Visão da fila de entregas: tudo sobre o pedido, mas do cliente só o bairro (o resto vem depois de aceitar).
 const deliveryView = (o: Order): DeliveryOrder => ({
   id: o.id, number: o.number, status: o.status, lines: o.lines, history: o.history,
@@ -176,7 +182,7 @@ export const handlers = [
     const open = isOpenAt(store.hours, new Date())
     return HttpResponse.json({
       open, message: open ? undefined : (nextOpeningText(store.hours, new Date()) ?? 'Fechado no momento.'),
-      freeShippingMinCents: store.freeShippingMinCents, minDeliveryFeeCents: feeBands.length ? Math.min(...feeBands.map((b) => b.feeCents)) : 0,
+      freeShippingMinCents: store.freeShippingMinCents, minDeliveryFeeCents: feeBands.length ? Math.min(...feeBands.map((b) => b.feeCents)) : 0, pickup: store.pickup,
     })
   }),
   http.get('/api/delivery/neighborhoods', () => HttpResponse.json(zones.map((z) => ({ name: z.name, cepPrefix: z.cepPrefix })))),
@@ -185,24 +191,24 @@ export const handlers = [
   http.post('/api/orders/quote', async ({ request }) => {
     const g = guard(request, 'CLIENTE'); if (g.res) return g.res
     const b = (await request.json()) as QuoteInput
-    const addr = db.addresses[g.user!.id]?.find((a) => a.id === b.addressId)
-    if (!addr) return err(422, 'Endereço inválido.', 'Unprocessable Entity')
-    try { return HttpResponse.json(quote(b.lines, addr.neighborhood, b.couponCode, { couponUsesByCustomer: couponUses(g.user!.id, b.couponCode) })) }
+    const target = deliveryTarget(b, g.user!.id)
+    if (!target) return err(422, 'Endereço inválido.', 'Unprocessable Entity')
+    try { return HttpResponse.json(quote(b.lines, target.address.neighborhood, b.couponCode, { couponUsesByCustomer: couponUses(g.user!.id, b.couponCode), fulfillment: target.fulfillment })) }
     catch (e) { if (e instanceof RuleError) return err(e.status, e.message); throw e }
   }),
   http.post('/api/orders', async ({ request }) => {
     const g = guard(request, 'CLIENTE'); if (g.res) return g.res
     const b = (await request.json()) as QuoteInput
-    const addr = db.addresses[g.user!.id]?.find((a) => a.id === b.addressId)
-    if (!addr) return err(422, 'Endereço inválido.', 'Unprocessable Entity')
+    const target = deliveryTarget(b, g.user!.id)
+    if (!target) return err(422, 'Endereço inválido.', 'Unprocessable Entity')
     try {
       // PRD RF2: fora do horário o pedido não pode ser criado (o cardápio continua visível).
       if (!isOpenAt(store.hours, new Date())) return err(409, `Loja fechada. ${nextOpeningText(store.hours, new Date()) ?? ''}`.trim(), 'Conflict')
-      const q = quote(b.lines, addr.neighborhood, b.couponCode, { couponUsesByCustomer: couponUses(g.user!.id, b.couponCode) })
+      const q = quote(b.lines, target.address.neighborhood, b.couponCode, { couponUsesByCustomer: couponUses(g.user!.id, b.couponCode), fulfillment: target.fulfillment })
       const now = new Date()
       const order: Order = {
         ...q, id: `o${uid()}`, customerName: g.user!.name.split(' ')[0], reviews: [], number: db.nextOrderNumber++, status: 'AGUARDANDO_PAGAMENTO', paymentStatus: 'PENDENTE',
-        address: addr, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 15 * 60_000).toISOString(),
+        address: target.address, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 15 * 60_000).toISOString(),
         history: [{ from: null, to: 'AGUARDANDO_PAGAMENTO', at: now.toISOString(), by: g.user!.name }],
         lines: b.lines.map((l: OrderLineInput) => {
           const item = validateLine(menuItems.find((m) => m.id === l.itemId), l)
@@ -276,9 +282,10 @@ export const handlers = [
   http.get('/api/kitchen/orders', ({ request }) => {
     const g = guard(request, 'COZINHEIRO'); if (g.res) return g.res
     const list: KitchenOrder[] = db.orders
-      .filter((o) => o.status === 'PAGO' || o.status === 'EM_PREPARO')
+      // retirada pronta fica na fila até o cliente buscar; entrega pronta já é do entregador
+      .filter((o) => o.status === 'PAGO' || o.status === 'EM_PREPARO' || (o.status === 'PRONTO' && o.fulfillment === 'RETIRADA'))
       .sort((a, b) => paidAt(a).localeCompare(paidAt(b))) // ordem de chegada
-      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o) }))
+      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, fulfillment: o.fulfillment, lines: o.lines, history: o.history, paidAt: paidAt(o) }))
     return HttpResponse.json(list)
   }),
   // Histórico: últimos 20 pedidos que já saíram da fila e foram pagos (pedido nunca pago não passou pela cozinha).
@@ -286,24 +293,26 @@ export const handlers = [
     const g = guard(request, 'COZINHEIRO'); if (g.res) return g.res
     const changedAt = (o: Order) => o.history.at(-1)?.at ?? o.createdAt
     const list: KitchenHistoryOrder[] = db.orders
-      .filter((o) => ['PRONTO', 'SAIU_PARA_ENTREGA', 'ENTREGUE', 'CANCELADO'].includes(o.status) && o.history.some((h) => h.to === 'PAGO'))
+      .filter((o) => ['PRONTO', 'SAIU_PARA_ENTREGA', 'ENTREGUE', 'CANCELADO'].includes(o.status) && o.history.some((h) => h.to === 'PAGO') && !(o.status === 'PRONTO' && o.fulfillment === 'RETIRADA'))
       .sort((a, b) => changedAt(b).localeCompare(changedAt(a)))
       .slice(0, 20)
-      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o), statusChangedAt: changedAt(o) }))
+      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, fulfillment: o.fulfillment, lines: o.lines, history: o.history, paidAt: paidAt(o), statusChangedAt: changedAt(o) }))
     return HttpResponse.json(list)
   }),
-  ...(['start', 'ready', 'cancel'] as const).map((action) =>
+  ...(['start', 'ready', 'cancel', 'handover'] as const).map((action) =>
     http.post(`/api/kitchen/orders/:id/${action}`, ({ request, params }) => {
       const g = guard(request, 'COZINHEIRO'); if (g.res) return g.res
       const o = db.orders.find((x) => x.id === params.id)
       if (!o) return err(404, 'Pedido não encontrado.', 'Not Found')
-      const from = { start: ['PAGO'], ready: ['EM_PREPARO'], cancel: ['PAGO', 'EM_PREPARO', 'PRONTO'] }[action]
+      const from = { start: ['PAGO'], ready: ['EM_PREPARO'], cancel: ['PAGO', 'EM_PREPARO', 'PRONTO'], handover: ['PRONTO'] }[action]
       if (!from.includes(o.status)) return err(409, 'Este pedido mudou de situação. A lista foi atualizada.', 'Conflict')
+      if (action === 'handover' && o.fulfillment !== 'RETIRADA') return err(409, 'Este pedido é de entrega: quem leva é o entregador.', 'Conflict')
       if (action === 'start') setStatus(o, 'EM_PREPARO', g.user!.name)
-      if (action === 'ready') { setStatus(o, 'PRONTO', g.user!.name); publish('order.ready', { orderId: o.id }, 'ENTREGADOR') }
+      if (action === 'ready') { setStatus(o, 'PRONTO', g.user!.name); if (o.fulfillment === 'ENTREGA') publish('order.ready', { orderId: o.id }, 'ENTREGADOR') }
+      if (action === 'handover') setStatus(o, 'ENTREGUE', g.user!.name)
       if (action === 'cancel') cancelOrder(o, g.user!.name)
       save()
-      return HttpResponse.json({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o) } satisfies KitchenOrder)
+      return HttpResponse.json({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, fulfillment: o.fulfillment, lines: o.lines, history: o.history, paidAt: paidAt(o) } satisfies KitchenOrder)
     }),
   ),
 
@@ -311,7 +320,7 @@ export const handlers = [
   http.get('/api/deliveries/queue', ({ request }) => {
     const g = guard(request, 'ENTREGADOR'); if (g.res) return g.res
     const list: DeliveryOrder[] = db.orders
-      .filter((o) => o.status === 'PRONTO')
+      .filter((o) => o.status === 'PRONTO' && o.fulfillment === 'ENTREGA') // retirada nunca entra na fila
       .sort((a, b) => enteredAt(a, 'PRONTO').localeCompare(enteredAt(b, 'PRONTO')))
       // sem endereço completo nem nome: só depois de aceitar a entrega
       .map(deliveryView)
@@ -329,6 +338,7 @@ export const handlers = [
     const g = guard(request, 'ENTREGADOR'); if (g.res) return g.res
     const o = db.orders.find((x) => x.id === params.id)
     if (!o) return err(404, 'Pedido não encontrado.', 'Not Found')
+    if (o.fulfillment === 'RETIRADA') return err(409, 'Este pedido é para retirada na loja.', 'Conflict')
     // Concorrência (PRD RF7): só um entregador consegue; o segundo recebe 409.
     if (o.status !== 'PRONTO') return err(409, 'Este pedido já foi aceito por outro entregador.', 'Conflict')
     db.orderCourier[o.id] = g.user!.id; o.courierName = g.user!.name

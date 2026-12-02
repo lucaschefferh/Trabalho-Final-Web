@@ -21,6 +21,50 @@ describe('KitchenService', () => {
       service.act('ready', user({ role: 'COZINHEIRO' }), 'o1'),
     ).rejects.toThrow(/mudou de situação/);
   });
+
+  describe('entregar ao cliente (retirada)', () => {
+    const cook = user({ role: 'COZINHEIRO' });
+    const setup = (found: ReturnType<typeof order>) => {
+      const lifecycle = lifecycleWith(
+        { find: vi.fn().mockResolvedValue([]) },
+        found,
+      );
+      return { lifecycle, service: new KitchenService({} as never, lifecycle) };
+    };
+
+    it('conclui a retirada: PRONTO vai para ENTREGUE pela cozinha', async () => {
+      const found = order({ status: 'PRONTO', fulfillment: 'RETIRADA' });
+      const { lifecycle, service } = setup(found);
+      await service.act('handover', cook, 'o1');
+      const transition = (
+        lifecycle as unknown as { transition: ReturnType<typeof vi.fn> }
+      ).transition;
+      expect(transition).toHaveBeenCalledWith(
+        expect.anything(),
+        found,
+        'ENTREGUE',
+        expect.objectContaining({ kind: 'COZINHEIRO' }),
+      );
+    });
+
+    it('pedido de entrega recebe 409: quem leva é o entregador', async () => {
+      const { service } = setup(
+        order({ status: 'PRONTO', fulfillment: 'ENTREGA' }),
+      );
+      await expect(service.act('handover', cook, 'o1')).rejects.toThrow(
+        /é de entrega/,
+      );
+    });
+
+    it('só vale com o pedido pronto', async () => {
+      const { service } = setup(
+        order({ status: 'EM_PREPARO', fulfillment: 'RETIRADA' }),
+      );
+      await expect(service.act('handover', cook, 'o1')).rejects.toThrow(
+        /mudou de situação/,
+      );
+    });
+  });
 });
 
 describe('DeliveriesService', () => {
@@ -31,11 +75,54 @@ describe('DeliveriesService', () => {
       where: () => query,
       execute: async () => ({ affected: 0 }),
     };
-    const m = { createQueryBuilder: () => query, existsBy: async () => true };
+    const m = {
+      createQueryBuilder: () => query,
+      findOne: async () => ({ id: 'o1', fulfillment: 'ENTREGA' }),
+    };
     const service = new DeliveriesService({} as never, lifecycleWith(m));
     await expect(
       service.accept(user({ role: 'ENTREGADOR' }), 'o1'),
     ).rejects.toThrow(/outro entregador/);
+  });
+
+  it('o aceite só vale para entrega: o UPDATE exclui a retirada', async () => {
+    const where = vi.fn(() => query);
+    const query = {
+      update: () => query,
+      set: () => query,
+      where,
+      execute: async () => ({ affected: 0 }),
+    };
+    const m = {
+      createQueryBuilder: () => query,
+      findOne: async () => ({ id: 'o1', fulfillment: 'ENTREGA' }),
+    };
+    await new DeliveriesService({} as never, lifecycleWith(m))
+      .accept(user({ role: 'ENTREGADOR' }), 'o1')
+      .catch(() => undefined);
+    expect(where).toHaveBeenCalledWith(
+      expect.stringContaining("fulfillment = 'ENTREGA'"),
+      { id: 'o1' },
+    );
+  });
+
+  it('pedido de retirada nunca é aceito: 409 explicando que é na loja', async () => {
+    const query = {
+      update: () => query,
+      set: () => query,
+      where: () => query,
+      execute: async () => ({ affected: 0 }),
+    };
+    const m = {
+      createQueryBuilder: () => query,
+      findOne: async () => ({ id: 'o1', fulfillment: 'RETIRADA' }),
+    };
+    await expect(
+      new DeliveriesService({} as never, lifecycleWith(m)).accept(
+        user({ role: 'ENTREGADOR' }),
+        'o1',
+      ),
+    ).rejects.toThrow(/retirada na loja/);
   });
 });
 
