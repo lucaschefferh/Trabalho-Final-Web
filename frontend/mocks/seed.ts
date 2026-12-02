@@ -1,4 +1,4 @@
-import type { Category, Coupon, DeliveryZone, FeeBand, MenuItem, OpeningHour } from '@/lib/types'
+import type { Category, Coupon, DeliveryZone, FeeBand, MenuItem, OpeningHour, PickupInfo } from '@/lib/types'
 
 export const categories: Category[] = [
   { id: 'c1', name: 'Hambúrgueres' },
@@ -109,7 +109,11 @@ export const feeBands: FeeBand[] = [
 // Aberto todos os dias, o dia inteiro: a demo funciona a qualquer hora. O admin edita em /admin/horarios.
 const defaultHours: OpeningHour[] = Array.from({ length: 7 }, (_, day) => ({ day, closed: false, open: '00:00', close: '23:59' }))
 // Configurações editáveis pelo admin. Objeto mutável (e não constantes) para a edição valer em todo o mock.
-export const store = { freeShippingMinCents: 8000, hours: defaultHours }
+export const store = {
+  freeShippingMinCents: 8000, hours: defaultHours,
+  // Onde o cliente retira o pedido (o admin edita em /admin/entrega).
+  pickup: { cep: '85892-000', neighborhood: 'Centro', street: 'Avenida Brasil', number: '1000', instructions: 'Retire no balcão e informe o número do pedido.' } as PickupInfo,
+}
 
 const base = { startsAt: '2020-01-01', maxUsesPerCustomer: 10, active: true, used: 0 }
 export const coupons: Coupon[] = [

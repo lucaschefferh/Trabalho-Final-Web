@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, Plus, Store, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { brl, toCents, toReais } from '@/lib/money'
 import { adminService } from '@/lib/services'
@@ -9,9 +9,11 @@ import type { DeliverySettings } from '@/lib/types'
 import { ErrorBox } from '../../_components/ui'
 
 // Edição em estado local; "Salvar" envia tudo de uma vez (faixas e bairros precisam ser coerentes entre si).
-type Draft = { free: string; bands: { upToKm: string; fee: string }[]; zones: { id: string; name: string; km: string; cepPrefix: string }[] }
+type Pickup = { cep: string; neighborhood: string; street: string; number: string; complement: string; instructions: string }
+type Draft = { free: string; pickup: Pickup; bands: { upToKm: string; fee: string }[]; zones: { id: string; name: string; km: string; cepPrefix: string }[] }
 const toDraft = (d: DeliverySettings): Draft => ({
   free: String(toReais(d.freeShippingMinCents)),
+  pickup: { cep: d.pickup.cep, neighborhood: d.pickup.neighborhood, street: d.pickup.street, number: d.pickup.number, complement: d.pickup.complement ?? '', instructions: d.pickup.instructions ?? '' },
   bands: d.bands.map((b) => ({ upToKm: String(b.upToKm), fee: String(toReais(b.feeCents)) })),
   zones: d.zones.map((z) => ({ id: z.id, name: z.name, km: String(z.km), cepPrefix: z.cepPrefix ?? '' })),
 })
@@ -30,11 +32,14 @@ function Editor({ initial }: { initial: DeliverySettings }) {
   if (bands.some((b) => !(b.upToKm > 0) || !(b.feeCents >= 0))) errors.push('Toda faixa precisa de distância maior que 0 e taxa sem valor negativo.')
   else if (bands.some((b, i) => i > 0 && b.upToKm <= bands[i - 1].upToKm)) errors.push('As distâncias das faixas devem ser crescentes.')
   if (d.zones.some((z) => !z.name.trim() || !(num(z.km) >= 0))) errors.push('Todo bairro precisa de nome e distância (km).')
+  if (!d.pickup.street.trim() || !d.pickup.number.trim() || !d.pickup.neighborhood.trim()) errors.push('Informe rua, número e bairro do endereço de retirada.')
+  else if (!/^\d{5}-?\d{3}$/.test(d.pickup.cep)) errors.push('CEP de retirada inválido (ex.: 85892-000).')
   if (new Set(d.zones.map((z) => z.name.trim().toLowerCase())).size !== d.zones.length) errors.push('Há bairros com o mesmo nome.')
 
   const save = useMutation({
     mutationFn: () => adminService.saveDelivery({
       freeShippingMinCents: toCents(num(d.free)), bands,
+      pickup: { cep: d.pickup.cep.trim(), neighborhood: d.pickup.neighborhood.trim(), street: d.pickup.street.trim(), number: d.pickup.number.trim(), complement: d.pickup.complement.trim() || undefined, instructions: d.pickup.instructions.trim() || undefined },
       zones: d.zones.map((z) => ({ id: z.id, name: z.name.trim(), km: num(z.km), cepPrefix: z.cepPrefix.trim() || undefined })),
     }),
     onSuccess: () => { setSaved(true); qc.invalidateQueries({ queryKey: ['admin'] }); qc.invalidateQueries({ queryKey: ['store-status'] }); qc.invalidateQueries({ queryKey: ['neighborhoods'] }) },
@@ -47,6 +52,17 @@ function Editor({ initial }: { initial: DeliverySettings }) {
         <h2 className="mb-1 text-xl">Frete grátis</h2>
         <p className="mb-4 text-sm text-muted">Pedidos com subtotal (já com o desconto do cupom) a partir deste valor não pagam entrega.</p>
         <label className="block max-w-xs"><span className="label">Valor mínimo (R$)</span><input type="number" step="0.01" value={d.free} onChange={(e) => edit((x) => ({ ...x, free: e.target.value }))} className={cell} /></label>
+      </section>
+
+      <section className="card">
+        <h2 className="mb-1 flex items-center gap-2 text-xl"><Store size={20} className="text-brand" />Retirada na loja</h2>
+        <p className="mb-4 text-sm text-muted">Onde o cliente retira o pedido. Aparece no checkout e no e-mail de &quot;pedido pronto&quot;. Retirada não paga taxa de entrega.</p>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          {([['street', 'Rua'], ['number', 'Número'], ['neighborhood', 'Bairro'], ['cep', 'CEP'], ['complement', 'Complemento (opcional)']] as const).map(([k, label]) => (
+            <label key={k} className="mb-3 block"><span className="label">{label}</span><input value={d.pickup[k]} onChange={(e) => edit((x) => ({ ...x, pickup: { ...x.pickup, [k]: e.target.value } }))} className={cell} /></label>
+          ))}
+        </div>
+        <label className="block"><span className="label">Orientações para a retirada (opcional)</span><textarea rows={2} maxLength={300} value={d.pickup.instructions} onChange={(e) => edit((x) => ({ ...x, pickup: { ...x.pickup, instructions: e.target.value } }))} className={cell} /></label>
       </section>
 
       <section className="card">

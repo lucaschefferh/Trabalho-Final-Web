@@ -21,7 +21,7 @@ export function adminHandlers({ guard, err, cancelOrder }: Ctx) {
   const admin = (request: Request) => guard(request, 'ADMIN')
   const adminOrder = (o: Order): AdminOrder => ({
     id: o.id, number: o.number, status: o.status, paymentStatus: o.paymentStatus, totalCents: o.totalCents, createdAt: o.createdAt,
-    customerName: o.customerName, courierName: o.courierName, neighborhood: o.address.neighborhood, couponCode: o.couponCode, lines: o.lines,
+    customerName: o.customerName, fulfillment: o.fulfillment, courierName: o.courierName, neighborhood: o.address.neighborhood, couponCode: o.couponCode, lines: o.lines,
   })
 
   return [
@@ -135,7 +135,7 @@ export function adminHandlers({ guard, err, cancelOrder }: Ctx) {
     }),
 
     // ---------- Taxa de entrega e frete grátis (RF4) ----------
-    http.get('/api/admin/delivery', ({ request }) => { const g = admin(request); return g.res ?? HttpResponse.json({ freeShippingMinCents: store.freeShippingMinCents, bands: feeBands, zones } satisfies DeliverySettings) }),
+    http.get('/api/admin/delivery', ({ request }) => { const g = admin(request); return g.res ?? HttpResponse.json({ freeShippingMinCents: store.freeShippingMinCents, bands: feeBands, zones, pickup: store.pickup } satisfies DeliverySettings) }),
     http.put('/api/admin/delivery', async ({ request }) => {
       const g = admin(request); if (g.res) return g.res
       const d = (await request.json()) as DeliverySettings
@@ -144,10 +144,13 @@ export function adminHandlers({ guard, err, cancelOrder }: Ctx) {
       const names = d.zones.map((z) => z.name.trim().toLowerCase())
       if (d.zones.some((z) => !z.name.trim() || !(z.km >= 0))) return err(422, 'Todo bairro precisa de nome e distância.', 'Unprocessable Entity')
       if (new Set(names).size !== names.length) return err(422, 'Há bairros com o mesmo nome.', 'Unprocessable Entity')
+      if (d.pickup && (!d.pickup.street.trim() || !d.pickup.number.trim() || !d.pickup.neighborhood.trim())) return err(422, 'Informe rua, número e bairro do endereço de retirada.', 'Unprocessable Entity')
+      if (d.pickup && !/^\d{5}-?\d{3}$/.test(d.pickup.cep)) return err(422, 'CEP de retirada inválido.', 'Unprocessable Entity')
       store.freeShippingMinCents = d.freeShippingMinCents
+      if (d.pickup) store.pickup = { ...d.pickup, street: d.pickup.street.trim(), number: d.pickup.number.trim(), neighborhood: d.pickup.neighborhood.trim(), complement: d.pickup.complement?.trim() || undefined, instructions: d.pickup.instructions?.trim() || undefined }
       feeBands.splice(0, feeBands.length, ...d.bands)
       zones.splice(0, zones.length, ...d.zones.map((z) => ({ ...z, id: z.id || `z${uid()}`, name: z.name.trim() })))
-      save(); return HttpResponse.json({ freeShippingMinCents: store.freeShippingMinCents, bands: feeBands, zones } satisfies DeliverySettings)
+      save(); return HttpResponse.json({ freeShippingMinCents: store.freeShippingMinCents, bands: feeBands, zones, pickup: store.pickup } satisfies DeliverySettings)
     }),
 
     // ---------- Horário de funcionamento (RF2) ----------

@@ -63,7 +63,7 @@ export default function PedidosPage() {
                   <span className="text-lg font-bold text-brand">{brl(o.totalCents)}</span>
                 </div>
                 <p className="mt-1 text-sm text-muted">#{o.number} · {new Date(o.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-                <div className="mt-2"><StatusBadge status={o.status} /></div>
+                <div className="mt-2"><StatusBadge status={o.status} fulfillment={o.fulfillment} />{o.fulfillment === 'RETIRADA' && <span className="chip ml-2">Retirada na loja</span>}</div>
                 <div className="mt-auto flex gap-2 pt-4">
                   <Link href={`/pedidos/${o.id}`} className="btn !h-9 !px-4 !text-sm">{o.status === 'AGUARDANDO_PAGAMENTO' ? 'Pagar' : 'Detalhes'}</Link>
                   {o.status === 'ENTREGUE' && o.reviews.length < (o.courierName ? 2 : 1) && <Link href={`/pedidos/${o.id}#avaliar`} className="btn !h-9 !px-4 !text-sm">Avaliar</Link>}

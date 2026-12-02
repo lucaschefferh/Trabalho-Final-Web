@@ -108,7 +108,7 @@ function StatusStrip() {
           {!open && !message && <span>Você pode ver o cardápio, mas não finalizar pedidos.</span>}
         </p>
         <p className="text-ink-soft">
-          Entrega a partir de <b className="text-ink">{brl(minDeliveryFeeCents)}</b>
+          Entrega a partir de <b className="text-ink">{brl(minDeliveryFeeCents)}</b> ou <b className="text-ink">retirada sem taxa</b>
           <span aria-hidden className="mx-2 text-muted">·</span>
           <b className="text-leaf">Frete grátis acima de {brl(freeShippingMinCents)}</b>
         </p>

@@ -8,9 +8,9 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { brl } from '@/lib/money'
 import { meService, ordersService, storeService } from '@/lib/services'
-import type { Address, PayInput, QuoteInput } from '@/lib/types'
+import type { Address, Fulfillment, PayInput, QuoteInput } from '@/lib/types'
 import { type AddressForm, addressSchema } from '@/schemas/auth'
-import { MapPin, Tag, Trash2 } from 'lucide-react'
+import { Bike, MapPin, Store, Tag, Trash2 } from 'lucide-react'
 import { ErrorBox, Field, Photo } from '../_components/ui'
 import { PayForm } from '../_components/PayForm'
 import { useAuth } from '../_providers/auth'
@@ -32,6 +32,9 @@ export default function CheckoutPage() {
   const hoods = useQuery({ queryKey: ['neighborhoods'], queryFn: storeService.neighborhoods })
   const status = useQuery({ queryKey: ['store-status'], queryFn: storeService.status })
 
+  // Primeira escolha do cliente: receber em casa ou retirar na loja (sem frete e sem passar pelo entregador).
+  const [fulfillment, setFulfillment] = useState<Fulfillment>('ENTREGA')
+  const pickup = fulfillment === 'RETIRADA'
   const [pickedId, setPickedId] = useState<string>()
   const addressId = pickedId ?? addresses.data?.[0]?.id
   const [couponInput, setCouponInput] = useState('')
@@ -42,8 +45,8 @@ export default function CheckoutPage() {
 
   const addrForm = useForm<AddressForm>({ resolver: zodResolver(addressSchema) })
 
-  const input: QuoteInput | null = addressId ? {
-    addressId, couponCode: coupon,
+  const input: QuoteInput | null = pickup || addressId ? {
+    fulfillment, addressId: pickup ? undefined : addressId, couponCode: coupon,
     lines: cart.lines.map(({ itemId, quantity, choiceIds, addonIds, removedIngredients, note }) => ({ itemId, quantity, choiceIds, addonIds, removedIngredients, note })),
   } : null
 
@@ -104,6 +107,36 @@ export default function CheckoutPage() {
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div>
           <section className="card">
+            <h2 className="mb-4 flex items-center gap-2 text-xl"><Store size={20} className="text-brand" />Como você quer receber?</h2>
+            <div role="radiogroup" aria-label="Forma de recebimento" className="grid gap-3 sm:grid-cols-2">
+              {([
+                ['ENTREGA', Bike, 'Entrega', status.data ? `A partir de ${brl(status.data.minDeliveryFeeCents)}` : 'No seu endereço'],
+                ['RETIRADA', Store, 'Retirada na loja', 'Sem taxa de entrega'],
+              ] as const).map(([value, Icon, label, hint]) => (
+                <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-xl p-4 transition ${fulfillment === value ? 'bg-charcoal text-white' : 'bg-sand hover:bg-sand-2'}`}>
+                  <input type="radio" name="fulfillment" className="sr-only" checked={fulfillment === value} onChange={() => setFulfillment(value)} />
+                  <Icon size={22} className={fulfillment === value ? 'text-white' : 'text-brand'} />
+                  <span className="flex-1"><b className="block text-[15px]">{label}</b><span className={`text-sm ${fulfillment === value ? 'text-white/70' : 'text-muted'}`}>{hint}</span></span>
+                  {fulfillment === value && <span className="chip !bg-brand !text-white">Selecionado</span>}
+                </label>
+              ))}
+            </div>
+          </section>
+
+          {pickup ? (
+            <section className="card" aria-label="Retirada na loja">
+              <h2 className="mb-4 flex items-center gap-2 text-xl"><MapPin size={20} className="text-brand" />Retire na loja</h2>
+              {status.data ? (
+                <div className="rounded-xl bg-sand p-4">
+                  <p className="font-bold">{status.data.pickup.street}, {status.data.pickup.number}{status.data.pickup.complement && ` — ${status.data.pickup.complement}`}</p>
+                  <p className="text-sm text-ink-soft">{status.data.pickup.neighborhood} · CEP {status.data.pickup.cep}</p>
+                  {status.data.pickup.instructions && <p className="mt-2 text-sm">{status.data.pickup.instructions}</p>}
+                </div>
+              ) : <p className="text-sm text-muted">Carregando o endereço da loja…</p>}
+              <p className="mt-3 text-sm text-ink-soft">Você não paga entrega. Quando o pedido ficar pronto, avisamos por e-mail para você vir buscar.</p>
+            </section>
+          ) : (
+          <section className="card">
             <h2 className="mb-4 flex items-center gap-2 text-xl"><MapPin size={20} className="text-brand" />Endereço de entrega</h2>
             <div role="radiogroup" aria-label="Endereço" className="space-y-3">
               {addresses.data?.map((a) => (
@@ -134,6 +167,7 @@ export default function CheckoutPage() {
               </form>
             ) : <button className="btn-link mt-4 text-sm" onClick={() => setAdding(true)}>+ Novo endereço</button>}
           </section>
+          )}
 
           <section className="card">
             {showCoupon || coupon ? (
@@ -170,7 +204,7 @@ export default function CheckoutPage() {
             <>
               <div className="total-line"><span>Subtotal</span><span>{brl(q.subtotalCents)}</span></div>
               {q.discountCents > 0 && <div className="total-line !text-leaf"><span>Desconto ({q.couponCode})</span><span>− {brl(q.discountCents)}</span></div>}
-              <div className="total-line"><span>Entrega</span><span>{q.freeShipping ? <b className="text-leaf">Grátis</b> : brl(q.deliveryFeeCents)}</span></div>
+              <div className="total-line"><span>{pickup ? 'Retirada na loja' : 'Entrega'}</span><span>{pickup ? <b className="text-leaf">Sem taxa</b> : q.freeShipping ? <b className="text-leaf">Grátis</b> : brl(q.deliveryFeeCents)}</span></div>
               <div className="total-big"><span>Total</span><span>{brl(q.totalCents)}</span></div>
             </>
           )}

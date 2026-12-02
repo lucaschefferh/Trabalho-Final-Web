@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bike, ChefHat, CheckCheck, Receipt } from 'lucide-react'
+import { Bike, ChefHat, CheckCheck, Receipt, Store } from 'lucide-react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { brl } from '@/lib/money'
@@ -11,7 +11,7 @@ import { useShell } from '../../_components/AppShell'
 import { PayForm } from '../../_components/PayForm'
 import { ReviewSection } from '../../_components/ReviewSection'
 import { useReorder } from '../../_components/useReorder'
-import { ErrorBox, Photo, StatusBadge, statusLabel } from '../../_components/ui'
+import { ErrorBox, Photo, StatusBadge, statusText } from '../../_components/ui'
 import { useConfirm } from '../../_providers/confirm'
 
 function Countdown({ to }: { to: string }) {
@@ -45,7 +45,9 @@ function PedidoContent() {
   if (q.isError) return <div className="alert alert-error">Pedido não encontrado.</div>
   const o = q.data
   const canCancel = o.status === 'AGUARDANDO_PAGAMENTO' || o.status === 'PAGO'
-  const prog = PROGRESS[o.status]
+  const pickup = o.fulfillment === 'RETIRADA'
+  // Na retirada o último passo é a loja, não a bicicleta.
+  const prog = pickup && o.status === 'PRONTO' ? { at: 76, Icon: Store } : PROGRESS[o.status]
 
   return (
     <>
@@ -55,8 +57,12 @@ function PedidoContent() {
           <h1 className="text-4xl lg:text-5xl">Pedido nº {String(o.number).padStart(7, '0')}</h1>
           <p className="mt-1 text-ink-soft">{new Date(o.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
         </div>
-        <StatusBadge status={o.status} />
+        <StatusBadge status={o.status} fulfillment={o.fulfillment} />
       </div>
+
+      {pickup && o.status === 'PRONTO' && (
+        <div role="status" className="alert alert-ok">Seu pedido está pronto! Retire em <b>{o.address.street}, {o.address.number} — {o.address.neighborhood}</b> e informe o número do pedido.</div>
+      )}
 
       {prog && (
         <section aria-label="Andamento do pedido" className="card">
@@ -66,7 +72,7 @@ function PedidoContent() {
               <prog.Icon size={20} strokeWidth={1.8} />
             </span>
           </div>
-          <div className="mt-5 flex justify-between text-sm font-semibold"><span className="text-brand">{o.status === 'ENTREGUE' ? 'Pedido entregue' : statusLabel[o.status]}</span>{o.status !== 'ENTREGUE' && <span className="text-muted">Entregue</span>}</div>
+          <div className="mt-5 flex justify-between text-sm font-semibold"><span className="text-brand">{o.status === 'ENTREGUE' ? (pickup ? 'Pedido retirado' : 'Pedido entregue') : statusText(o.status, o.fulfillment)}</span>{o.status !== 'ENTREGUE' && <span className="text-muted">Entregue</span>}</div>
         </section>
       )}
 
@@ -104,10 +110,10 @@ function PedidoContent() {
           <div className="mt-2">
             <div className="total-line"><span>Subtotal</span><span>{brl(o.subtotalCents)}</span></div>
             {o.discountCents > 0 && <div className="total-line !text-leaf"><span>Desconto ({o.couponCode})</span><span>− {brl(o.discountCents)}</span></div>}
-            <div className="total-line"><span>Entrega</span><span>{o.freeShipping ? <b className="text-leaf">Grátis</b> : brl(o.deliveryFeeCents)}</span></div>
+            <div className="total-line"><span>{pickup ? 'Retirada na loja' : 'Entrega'}</span><span>{pickup || o.freeShipping ? <b className="text-leaf">{pickup ? 'Sem taxa' : 'Grátis'}</b> : brl(o.deliveryFeeCents)}</span></div>
             <div className="total-big"><span>Total</span><span>{brl(o.totalCents)}</span></div>
           </div>
-          <p className="mt-4 rounded-xl bg-sand p-4 text-sm text-ink-soft">Entrega em <b>{o.address.street}, {o.address.number} — {o.address.neighborhood}</b><br />Pagamento: {o.paymentStatus.toLowerCase()}</p>
+          <p className="mt-4 rounded-xl bg-sand p-4 text-sm text-ink-soft">{pickup ? 'Retirada em' : 'Entrega em'} <b>{o.address.street}, {o.address.number} — {o.address.neighborhood}</b><br />Pagamento: {o.paymentStatus.toLowerCase()}</p>
         </section>
 
         <div>
@@ -117,7 +123,7 @@ function PedidoContent() {
               {o.history.map((h, i) => (
                 <li key={i} className="relative border-l-2 border-sand-4 pb-4 pl-5 last:pb-0">
                   <span aria-hidden className={`absolute -left-[7px] top-1 h-3 w-3 rounded-full ${i === o.history.length - 1 ? 'bg-brand' : 'bg-sand-4'}`} />
-                  <b className="block text-[15px]">{statusLabel[h.to]}</b>
+                  <b className="block text-[15px]">{statusText(h.to, o.fulfillment)}</b>
                   <span className="text-sm text-muted">{new Date(h.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
                 </li>
               ))}
