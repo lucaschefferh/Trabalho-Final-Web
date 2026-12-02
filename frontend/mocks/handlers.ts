@@ -1,5 +1,5 @@
 import { http, HttpResponse, sse } from 'msw'
-import type { Address, DeliveryOrder, KitchenOrder, LoginResponse, Order, OrderLineInput, QuoteInput, RegisterInput, ReviewInput, Role, User } from '@/lib/types'
+import type { Address, DeliveryOrder, KitchenHistoryOrder, KitchenOrder, LoginResponse, Order, OrderLineInput, PaymentMethod, QuoteInput, RegisterInput, ReviewInput, Role, User } from '@/lib/types'
 import { bus, db, getRefreshUser, publish, save, setRefreshUser, uid } from './db'
 import { quote, RuleError, unitPrice, validateLine } from './pricing'
 import { adminHandlers } from './admin'
@@ -47,7 +47,22 @@ const cancelOrder = (o: Order, by: string) => {
 const couponUses = (userId: string, code?: string) =>
   code ? db.orders.filter((o) => db.orderOwner[o.id] === userId && o.couponCode === code.trim().toUpperCase() && o.paymentStatus === 'APROVADO').length : 0
 const paidAt = (o: Order) => o.history.find((h) => h.to === 'PAGO')?.at ?? o.createdAt
+// Telefone do cliente só para entrega em andamento (o pedido não o guarda, só o usuário).
+const customerPhone = (o: Order) => {
+  const phone = o.status === 'SAIU_PARA_ENTREGA' ? db.users.find((u) => u.id === db.orderOwner[o.id])?.phone : undefined
+  return phone ? { customerPhone: phone } : {}
+}
 const enteredAt = (o: Order, st: Order['status']) => [...o.history].reverse().find((h) => h.to === st)?.at ?? o.createdAt
+
+// Visão da fila de entregas: tudo sobre o pedido, mas do cliente só o bairro (o resto vem depois de aceitar).
+const deliveryView = (o: Order): DeliveryOrder => ({
+  id: o.id, number: o.number, status: o.status, lines: o.lines, history: o.history,
+  subtotalCents: o.subtotalCents, discountCents: o.discountCents, deliveryFeeCents: o.deliveryFeeCents, freeShipping: o.freeShipping,
+  totalCents: o.totalCents, couponCode: o.couponCode, paymentMethod: db.orderPayment[o.id], paidAt: paidAt(o),
+  neighborhood: o.address.neighborhood, readyAt: enteredAt(o, 'PRONTO'),
+})
+// Entrega aceita: o entregador atribuído também vê endereço, primeiro nome e (em andamento) o telefone.
+const assignedView = (o: Order): DeliveryOrder => ({ ...deliveryView(o), address: o.address, customerName: o.customerName, ...customerPhone(o) })
 
 // Pedido AGUARDANDO_PAGAMENTO com mais de 15 min é cancelado (PRD §6) — verificado a cada leitura no mock.
 const expire = () => {
@@ -109,6 +124,22 @@ export const handlers = [
 
   // ---------- Perfil ----------
   http.get('/api/me', ({ request }) => { const g = guard(request); return g.res ?? HttpResponse.json(toUser(g.user!)) }),
+  http.patch('/api/me', async ({ request }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const b = (await request.json()) as { name?: string; phone?: string }
+    if (b.name !== undefined) g.user!.name = b.name.trim()
+    if (b.phone !== undefined) g.user!.phone = b.phone
+    save()
+    return HttpResponse.json(toUser(g.user!))
+  }),
+  http.put('/api/me/password', async ({ request }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const b = (await request.json()) as { currentPassword: string; newPassword: string }
+    if (b.currentPassword !== g.user!.password) return err(400, 'Senha atual incorreta.', 'Bad Request')
+    if (b.newPassword === b.currentPassword) return err(400, 'A nova senha precisa ser diferente da atual.', 'Bad Request')
+    g.user!.password = b.newPassword; save()
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.delete('/api/me', ({ request }) => {
     const g = guard(request, 'CLIENTE'); if (g.res) return g.res
     const active = db.orders.some((o) => db.orderOwner[o.id] === g.user!.id && !['ENTREGUE', 'CANCELADO'].includes(o.status))
@@ -122,6 +153,21 @@ export const handlers = [
     const a: Address = { ...((await request.json()) as Omit<Address, 'id'>), id: `ad${uid()}` }
     ;(db.addresses[g.user!.id] ??= []).push(a); save()
     return HttpResponse.json(a, { status: 201 })
+  }),
+  http.put('/api/me/addresses/:id', async ({ request, params }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const list = db.addresses[g.user!.id] ?? []
+    const i = list.findIndex((a) => a.id === params.id)
+    if (i < 0) return err(404, 'Endereço não encontrado.', 'Not Found')
+    list[i] = { ...((await request.json()) as Omit<Address, 'id'>), id: list[i].id }; save()
+    return HttpResponse.json(list[i])
+  }),
+  http.delete('/api/me/addresses/:id', ({ request, params }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const list = db.addresses[g.user!.id] ?? []
+    if (!list.some((a) => a.id === params.id)) return err(404, 'Endereço não encontrado.', 'Not Found')
+    db.addresses[g.user!.id] = list.filter((a) => a.id !== params.id); save()
+    return new HttpResponse(null, { status: 204 })
   }),
 
   // ---------- Loja ----------
@@ -188,7 +234,7 @@ export const handlers = [
     }
     for (const l of o.lines) menuItems.find((m) => m.id === l.itemId)!.stock -= l.quantity
     if (o.couponCode) { const c = coupons.find((x) => x.code === o.couponCode); if (c) c.used++ }
-    o.paymentStatus = 'APROVADO'; o.expiresAt = undefined
+    o.paymentStatus = 'APROVADO'; o.expiresAt = undefined; db.orderPayment[o.id] = method as PaymentMethod
     setStatus(o, 'PAGO', 'Sistema'); save()
     publish('order.new', { orderId: o.id }, 'COZINHEIRO')
     publish('order.new', { orderId: o.id }, 'ADMIN')
@@ -232,7 +278,18 @@ export const handlers = [
     const list: KitchenOrder[] = db.orders
       .filter((o) => o.status === 'PAGO' || o.status === 'EM_PREPARO')
       .sort((a, b) => paidAt(a).localeCompare(paidAt(b))) // ordem de chegada
-      .map((o) => ({ id: o.id, number: o.number, status: o.status, lines: o.lines, history: o.history, paidAt: paidAt(o) }))
+      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o) }))
+    return HttpResponse.json(list)
+  }),
+  // Histórico: últimos 20 pedidos que já saíram da fila e foram pagos (pedido nunca pago não passou pela cozinha).
+  http.get('/api/kitchen/orders/history', ({ request }) => {
+    const g = guard(request, 'COZINHEIRO'); if (g.res) return g.res
+    const changedAt = (o: Order) => o.history.at(-1)?.at ?? o.createdAt
+    const list: KitchenHistoryOrder[] = db.orders
+      .filter((o) => ['PRONTO', 'SAIU_PARA_ENTREGA', 'ENTREGUE', 'CANCELADO'].includes(o.status) && o.history.some((h) => h.to === 'PAGO'))
+      .sort((a, b) => changedAt(b).localeCompare(changedAt(a)))
+      .slice(0, 20)
+      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o), statusChangedAt: changedAt(o) }))
     return HttpResponse.json(list)
   }),
   ...(['start', 'ready', 'cancel'] as const).map((action) =>
@@ -246,7 +303,7 @@ export const handlers = [
       if (action === 'ready') { setStatus(o, 'PRONTO', g.user!.name); publish('order.ready', { orderId: o.id }, 'ENTREGADOR') }
       if (action === 'cancel') cancelOrder(o, g.user!.name)
       save()
-      return HttpResponse.json({ id: o.id, number: o.number, status: o.status, lines: o.lines, history: o.history, paidAt: paidAt(o) } satisfies KitchenOrder)
+      return HttpResponse.json({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o) } satisfies KitchenOrder)
     }),
   ),
 
@@ -257,7 +314,7 @@ export const handlers = [
       .filter((o) => o.status === 'PRONTO')
       .sort((a, b) => enteredAt(a, 'PRONTO').localeCompare(enteredAt(b, 'PRONTO')))
       // sem endereço completo nem nome: só depois de aceitar a entrega
-      .map((o) => ({ id: o.id, number: o.number, status: o.status, lines: o.lines, totalCents: o.totalCents, history: o.history, neighborhood: o.address.neighborhood, readyAt: enteredAt(o, 'PRONTO') }))
+      .map(deliveryView)
     return HttpResponse.json(list)
   }),
   http.get('/api/deliveries/mine', ({ request }) => {
@@ -265,7 +322,7 @@ export const handlers = [
     const list: DeliveryOrder[] = db.orders
       .filter((o) => db.orderCourier[o.id] === g.user!.id && (o.status === 'SAIU_PARA_ENTREGA' || o.status === 'ENTREGUE'))
       .sort((a, b) => enteredAt(b, b.status).localeCompare(enteredAt(a, a.status)))
-      .map((o) => ({ id: o.id, number: o.number, status: o.status, lines: o.lines, totalCents: o.totalCents, history: o.history, neighborhood: o.address.neighborhood, readyAt: enteredAt(o, 'PRONTO'), address: o.address, customerName: o.customerName }))
+      .map(assignedView)
     return HttpResponse.json(list)
   }),
   http.post('/api/deliveries/:id/accept', ({ request, params }) => {
@@ -276,7 +333,7 @@ export const handlers = [
     if (o.status !== 'PRONTO') return err(409, 'Este pedido já foi aceito por outro entregador.', 'Conflict')
     db.orderCourier[o.id] = g.user!.id; o.courierName = g.user!.name
     setStatus(o, 'SAIU_PARA_ENTREGA', g.user!.name); save()
-    return HttpResponse.json({ id: o.id, number: o.number, status: o.status, lines: o.lines, totalCents: o.totalCents, history: o.history, neighborhood: o.address.neighborhood, readyAt: enteredAt(o, 'PRONTO'), address: o.address, customerName: o.customerName } satisfies DeliveryOrder)
+    return HttpResponse.json(assignedView(o))
   }),
   http.post('/api/deliveries/:id/deliver', ({ request, params }) => {
     const g = guard(request, 'ENTREGADOR'); if (g.res) return g.res
@@ -284,7 +341,7 @@ export const handlers = [
     if (!o) return err(404, 'Entrega não encontrada.', 'Not Found')
     if (o.status !== 'SAIU_PARA_ENTREGA') return err(409, 'Esta entrega não está em andamento.', 'Conflict')
     setStatus(o, 'ENTREGUE', g.user!.name); save()
-    return HttpResponse.json({ id: o.id, number: o.number, status: o.status, lines: o.lines, totalCents: o.totalCents, history: o.history, neighborhood: o.address.neighborhood, readyAt: enteredAt(o, 'PRONTO'), address: o.address, customerName: o.customerName } satisfies DeliveryOrder)
+    return HttpResponse.json(assignedView(o))
   }),
 
   // ---------- SSE: um endpoint por perfil (/events/me, /events/kitchen, /events/delivery) ----------

@@ -8,6 +8,9 @@ export const addressSchema = z.object({
   number: z.string().min(1, 'Informe o número'),
 })
 
+export const addressEditSchema = addressSchema.extend({ complement: z.string().max(100).optional() })
+export type AddressEditForm = z.infer<typeof addressEditSchema>
+
 export const loginSchema = z.object({
   email: z.email('E-mail inválido'),
   password: z.string().min(1, 'Informe a senha'),
@@ -21,6 +24,18 @@ export const registerSchema = z.object({
   consent: z.boolean().refine((v) => v, 'É necessário aceitar para continuar'),
   address: addressSchema,
 })
+
+// E-mail não entra: é o login e não pode ser trocado.
+export const profileSchema = registerSchema.pick({ name: true, phone: true })
+export type ProfileForm = z.infer<typeof profileSchema>
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Informe a senha atual'),
+  newPassword: z.string().min(6, 'Mínimo de 6 caracteres').max(72, 'Máximo de 72 caracteres'),
+  confirmPassword: z.string(),
+}).refine((v) => v.newPassword === v.confirmPassword, { path: ['confirmPassword'], message: 'As senhas não conferem' })
+  .refine((v) => v.newPassword !== v.currentPassword, { path: ['newPassword'], message: 'A nova senha precisa ser diferente da atual' })
+export type ChangePasswordForm = z.infer<typeof changePasswordSchema>
 
 export const confirmSchema = z.object({
   email: z.email('E-mail inválido'),

@@ -169,10 +169,10 @@ A lista completa, com regras e códigos de status, está em [`contrato-api.md`](
 | Grupo | Prefixo | Papel |
 |---|---|---|
 | Autenticação | `/auth/*` | público |
-| Perfil e endereços | `/me`, `/me/addresses` | autenticado / `CLIENTE` |
+| Perfil, senha e endereços | `/me`, `/me/password`, `/me/addresses` | autenticado / `CLIENTE` |
 | Cardápio e loja | `/menu`, `/store/status`, `/delivery/neighborhoods` | público |
 | Pedidos do cliente | `/orders/*` | `CLIENTE` |
-| Cozinha | `/kitchen/orders/*` | `COZINHEIRO` |
+| Cozinha (fila e histórico dos últimos 20) | `/kitchen/orders/*` | `COZINHEIRO` |
 | Entregas | `/deliveries/*` | `ENTREGADOR` |
 | Administração | `/admin/*` | `ADMIN` |
 | Tempo real | `/events/{me,kitchen,delivery,admin}` | um papel por canal |
@@ -343,11 +343,11 @@ As regras executáveis estão em `backend/src/rules/` e têm testes. O front rep
 ### 7.2 Cupom
 
 - Tipos: percentual (com teto opcional), valor fixo e frete grátis.
-- Validade `startsAt`…`expiresAt`, **até o fim do último dia**.
+- Início (`startsAt`): antes dele o cupom é recusado. A data final (`expiresAt`) é **só informativa**: por decisão do produto, cupom vencido ainda pode ser usado e aplica o desconto normalmente.
 - Limite total de usos e limite **por cliente** (contados em `coupon_usages`), pedido mínimo, um cupom por pedido.
 - O desconto percentual incide **só sobre os itens** e nunca deixa o total negativo.
 - Cupom já usado não pode ser excluído (409): desative-o.
-- Mensagens: "Cupom inválido.", "Cupom expirado.", "Cupom esgotado.", "Este cupom ainda não está valendo."
+- Mensagens: "Cupom inválido.", "Cupom esgotado.", "Este cupom ainda não está valendo."
 
 ### 7.3 Taxa de entrega e frete grátis
 
@@ -406,6 +406,7 @@ bairro  →  distância (km)  →  primeira faixa com km <= upToKm  →  taxa
 | Refresh token | `JWT_REFRESH_TTL` (padrão **7 dias**) | Cookie `refresh_token` com `httpOnly` e `SameSite=Lax`; o banco guarda só o hash SHA-256 |
 | Código de confirmação | 6 números, **15 min**, 5 tentativas, reenvio a cada 1 min | Guardado como hash de `userId:código` |
 | Recuperação de senha | Link de uso único, **30 min** | Ao redefinir, todas as sessões antigas são revogadas |
+| Troca de senha (`PUT /me/password`) | Exige a senha atual | Revoga as sessões e enfileira o e-mail "senha alterada" na mesma transação; a linha do usuário é travada para duas trocas não validarem a mesma senha |
 
 ### 8.2 Fluxos
 
@@ -440,7 +441,7 @@ sequenceDiagram
 1. **`JwtAuthGuard`** (global): quem é você? Falha → 401.
 2. **`RolesGuard`** (global): o seu papel pode? Falha → 403.
 3. **Service**: o recurso é seu? Pedido de outro cliente → **404**, para não revelar que existe.
-4. **Visão enxuta por papel**: a cozinha vê itens e observações, **sem** nome, endereço nem telefone; o entregador vê só o **bairro** até aceitar a entrega.
+4. **Visão enxuta por papel**: a cozinha vê itens, observações e **só o primeiro nome** do cliente, **sem** endereço nem telefone; o entregador vê, antes de aceitar, tudo sobre o pedido (itens, valores, cupom, pagamento, horários) mas do cliente só o **bairro**; depois de aceitar, vê endereço, primeiro nome e **telefone** do cliente (para incidentes), e o telefone some quando a entrega termina.
 
 ### 8.4 Privacidade (LGPD)
 
@@ -514,7 +515,7 @@ flowchart LR
     R -->|"5 tentativas"| X["FALHOU"]
 ```
 
-**E-mails enviados**: confirmação de conta (código), recuperação de senha, pedido confirmado (pago), saiu para entrega, entregue (com convite para avaliar) e cancelado/estornado.
+**E-mails enviados**: confirmação de conta (código), recuperação de senha, senha alterada, pedido confirmado (pago), saiu para entrega, entregue (com convite para avaliar) e cancelado/estornado.
 
 | Estado | Significado |
 |---|---|
@@ -571,7 +572,7 @@ A tela de checkout informa "Pagamento simulado · nenhum valor é cobrado".
 |---|---|
 | `/`, `/login`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, `/confirmar-email`, `/carrinho` | Todos |
 | `/checkout` | Todos; sem login, pede para entrar |
-| `/pedidos`, `/pedidos/[id]` | `CLIENTE` |
+| `/pedidos`, `/pedidos/[id]`, `/configuracoes` | `CLIENTE` |
 | `/cozinha` | `COZINHEIRO` |
 | `/entregas` | `ENTREGADOR` |
 | `/admin` e `/admin/{pedidos,cardapio,cupons,entrega,horarios,equipe}` | `ADMIN` |
@@ -666,7 +667,7 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 ### 13.4 Dados de demonstração (seed)
 
 - **Usuários** (senha `123456`): `cliente@demo.com`, `cozinha@demo.com`, `entregador@demo.com`, `entregador2@demo.com`, `admin@demo.com`.
-- **Cupons**: `BEMVINDO10` (10%, pedido mínimo), `FRETEGRATIS`, `DESC5` (valor fixo) e `EXPIRADO` (para mostrar a recusa).
+- **Cupons**: `BEMVINDO10` (10%, pedido mínimo), `FRETEGRATIS`, `DESC5` (valor fixo) e `EXPIRADO` (data final no passado, mas ainda aceito).
 - **Cardápio** com categorias, fotos, opções obrigatórias, adicionais e ingredientes removíveis; **bairros e faixas** de Santa Helena (seção 7.3); loja aberta o dia todo.
 
 ---
@@ -675,10 +676,10 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 
 | Tipo | Ferramenta | Onde | Comando |
 |---|---|---|---|
-| Unitários do back (16 arquivos, 86 testes) | Vitest | `backend/test/unit/` | `pnpm --filter backend test` |
+| Unitários do back (19 arquivos, 109 testes) | Vitest | `backend/test/unit/` | `pnpm --filter backend test` |
 | e2e do back (fluxos e matriz de papéis) | Vitest + PostgreSQL | `backend/test/e2e/` | `pnpm test:e2e` (usa o banco `delivery_test`, apagado a cada execução) |
 | Coleção Postman | Newman | `backend/test/postman/` | `pnpm test:postman` (com a API rodando) |
-| Unitários do front (6 arquivos, 42 testes) | Vitest | `frontend/mocks/*.spec.ts`, `frontend/test/unit/` | `pnpm --filter frontend test` |
+| Unitários do front (6 arquivos, 46 testes) | Vitest | `frontend/mocks/*.spec.ts`, `frontend/test/unit/` | `pnpm --filter frontend test` |
 | Componentes do front | Playwright (Google Chrome) | `frontend/test/components/` | `pnpm test:ui` |
 
 - Os testes de preço, horário e avaliação do front (`frontend/mocks/*.spec.ts`) e do back (`backend/test/unit/*.rules.spec.ts`) cobrem **os mesmos casos**: são o contrato executável entre as duas pontas.

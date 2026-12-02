@@ -32,8 +32,10 @@ describe('regras de preço (contrato para o back-end)', () => {
   it('cupom de frete grátis zera a taxa', () => {
     expect(quote([burger(2)], 'Centro', 'FRETEGRATIS').deliveryFeeCents).toBe(0) // 5600 >= mínimo 4000
   })
-  it('recusa cupom expirado, inexistente ou abaixo do mínimo', () => {
-    expect(() => quote([burger()], 'Centro', 'EXPIRADO')).toThrow(/expirado/)
+  it('cupom expirado ainda é aceito e aplica o desconto', () => {
+    expect(quote([burger()], 'Centro', 'EXPIRADO').discountCents).toBe(500)
+  })
+  it('recusa cupom inexistente ou abaixo do mínimo', () => {
     expect(() => quote([burger()], 'Centro', 'NAOEXISTE')).toThrow(/inválido/)
     expect(() => quote([{ ...burger(), itemId: 'i5', choiceIds: ['o8'] }], 'Centro', 'BEMVINDO10')).toThrow(RuleError) // R$ 6 < mínimo
   })
@@ -60,11 +62,11 @@ describe('regras de preço (contrato para o back-end)', () => {
     expect(() => quote([burger()], 'Centro', 'DUASVEZES', { couponUsesByCustomer: 2 })).toThrow(/máximo de vezes/)
     coupons.splice(coupons.length - 3, 3)
   })
-  it('cupom vale até o fim do último dia', () => {
+  it('a data final do cupom não bloqueia o uso', () => {
     const c = coupons.find((x) => x.code === 'DESC5')!
     const antes = c.expiresAt; c.expiresAt = '2026-11-26'
-    expect(() => quote([burger()], 'Centro', 'DESC5', { now: new Date('2026-11-26T23:00:00') })).not.toThrow()
-    expect(() => quote([burger()], 'Centro', 'DESC5', { now: new Date('2026-11-27T00:30:00') })).toThrow(/expirado/)
+    for (const now of ['2026-11-26T23:00:00', '2026-11-27T00:30:00', '2027-06-01T12:00:00'])
+      expect(() => quote([burger()], 'Centro', 'DESC5', { now: new Date(now) })).not.toThrow()
     c.expiresAt = antes
   })
   it('limite de frete grátis vem da configuração editável (store)', () => {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ClipboardList, LogOut, Mail, Pencil, Sandwich, ShoppingBag, Trash2, User, UtensilsCrossed, X } from 'lucide-react'
+import { ArrowLeft, ClipboardList, LogOut, Mail, Pencil, Sandwich, Settings, ShoppingBag, Trash2, User, UtensilsCrossed, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createContext, useContext, useState, type ReactNode } from 'react'
@@ -231,6 +231,7 @@ function ProfileDrawer({ onClose }: { onClose: () => void }) {
           {user.role === 'CLIENTE'
             ? <button className={row} onClick={() => go('/pedidos')}><ClipboardList size={20} className="text-brand" />Meus pedidos</button>
             : <button className={row} onClick={() => go(homeFor[user.role])}><ClipboardList size={20} className="text-brand" />Meu painel</button>}
+          {user.role === 'CLIENTE' && <button className={row} onClick={() => go('/configuracoes')}><Settings size={20} className="text-brand" />Configurações</button>}
           {user.role === 'CLIENTE' && <button className={row} onClick={remove}><Trash2 size={20} className="text-brand" />Excluir conta</button>}
           {!!error && <p role="alert" className="alert alert-error">{errMsg(error)}</p>}
           <button className={`${row} !bg-white border border-sand-4`} onClick={async () => { await logout(); onClose(); router.push('/login') }}><LogOut size={20} className="text-brand" />Sair</button>

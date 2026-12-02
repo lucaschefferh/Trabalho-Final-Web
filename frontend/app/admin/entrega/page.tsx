@@ -21,7 +21,7 @@ function Editor({ initial }: { initial: DeliverySettings }) {
   const qc = useQueryClient()
   const [d, setD] = useState<Draft>(() => toDraft(initial))
   const [saved, setSaved] = useState(false)
-  const edit = (fn: (x: Draft) => Draft) => { setD(fn); setSaved(false) }
+  const edit = (fn: (x: Draft) => Draft) => { setD(fn); setSaved(false); save.reset() }
 
   const bands = d.bands.map((b) => ({ upToKm: num(b.upToKm), feeCents: Number.isNaN(num(b.fee)) ? NaN : toCents(num(b.fee)) }))
   const lastKm = Math.max(0, ...bands.map((b) => b.upToKm).filter((n) => !Number.isNaN(n)))

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, type EntityManager, In } from 'typeorm';
 import { RuleError } from '../errors/rule-error.js';
 import { toAssignedView, toQueueView } from '../mappers/order.mapper.js';
-import { Order, type User } from '../models/index.js';
-import { loadDetails } from './order-details.js';
+import { Order, Payment, User } from '../models/index.js';
+import { type Details, loadDetails } from './order-details.js';
+import type { PaymentMethod } from '../types/contract.js';
 import { actorOf, OrderLifecycle } from './order-lifecycle.service.js';
 
 // Fila e entregas do entregador (RF7).
@@ -18,7 +19,22 @@ export class DeliveriesService {
     const orders = await this.db
       .getRepository(Order)
       .find({ where: { status: 'PRONTO' }, order: { readyAt: 'ASC' } });
-    return (await loadDetails(this.db.manager, orders)).map(toQueueView);
+    const details = await loadDetails(this.db.manager, orders);
+    const methods = await this.paymentMethods(this.db.manager, details);
+    return details.map((d) => toQueueView(d, methods.get(d.order.id)));
+  }
+
+  // Forma do pagamento aprovado de cada pedido (uma consulta para todos).
+  private async paymentMethods(m: EntityManager, details: Details[]) {
+    if (!details.length) return new Map<string, PaymentMethod>();
+    const payments = await m.find(Payment, {
+      where: {
+        orderId: In(details.map((d) => d.order.id)),
+        status: 'APROVADO',
+      },
+      select: { orderId: true, method: true },
+    });
+    return new Map(payments.map((p) => [p.orderId, p.method]));
   }
 
   async mine(courierId: string) {
@@ -26,7 +42,33 @@ export class DeliveriesService {
       where: { courierId, status: In(['SAIU_PARA_ENTREGA', 'ENTREGUE']) },
       order: { statusChangedAt: 'DESC' },
     });
-    return (await loadDetails(this.db.manager, orders)).map(toAssignedView);
+    return this.assigned(
+      this.db.manager,
+      await loadDetails(this.db.manager, orders),
+    );
+  }
+
+  // Telefone do cliente só para entrega em andamento e só aqui, onde o pedido já é do entregador logado:
+  // entregue, ele deixa de aparecer. Conta anonimizada (telefone vazio) não mostra nada.
+  private async assigned(m: EntityManager, details: Details[]) {
+    const active = (d: Details) => d.order.status === 'SAIU_PARA_ENTREGA';
+    const ids = [
+      ...new Set(details.filter(active).map((d) => d.order.customerId)),
+    ];
+    const users = ids.length
+      ? await m.find(User, {
+          where: { id: In(ids) },
+          select: { id: true, phone: true },
+        })
+      : [];
+    const phones = new Map(users.map((u) => [u.id, u.phone]));
+    const methods = await this.paymentMethods(m, details);
+    return details.map((d) =>
+      toAssignedView(d, {
+        customerPhone: active(d) ? phones.get(d.order.customerId) : undefined,
+        paymentMethod: methods.get(d.order.id),
+      }),
+    );
   }
 
   // Concorrência: o UPDATE só acontece se o pedido ainda estiver PRONTO; quem perde recebe 409.
@@ -53,8 +95,11 @@ export class DeliveriesService {
       }
       const order = await tx.m.findOneByOrFail(Order, { id });
       await this.lifecycle.record(tx, order, 'PRONTO', actorOf(user));
-      const [details] = await loadDetails(tx.m, [order]);
-      return toAssignedView(details);
+      const [view] = await this.assigned(
+        tx.m,
+        await loadDetails(tx.m, [order]),
+      );
+      return view;
     });
   }
 
@@ -70,8 +115,11 @@ export class DeliveriesService {
       if (order.status !== 'SAIU_PARA_ENTREGA')
         throw new RuleError(409, 'Esta entrega não está em andamento.');
       await this.lifecycle.transition(tx, order, 'ENTREGUE', actorOf(user));
-      const [details] = await loadDetails(tx.m, [order]);
-      return toAssignedView(details);
+      const [view] = await this.assigned(
+        tx.m,
+        await loadDetails(tx.m, [order]),
+      );
+      return view;
     });
   }
 }

@@ -1,11 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, IsNull, Not } from 'typeorm';
 import { RuleError } from '../errors/rule-error.js';
-import { toKitchenView } from '../mappers/order.mapper.js';
+import {
+  toKitchenHistoryView,
+  toKitchenView,
+} from '../mappers/order.mapper.js';
 import { Order, type User } from '../models/index.js';
 import type { OrderStatus } from '../types/contract.js';
 import { loadDetails } from './order-details.js';
 import { actorOf, OrderLifecycle } from './order-lifecycle.service.js';
+
+export const HISTORY_LIMIT = 20;
+// Pedidos que já saíram da fila da cozinha.
+const HISTORY_STATUSES: OrderStatus[] = [
+  'PRONTO',
+  'SAIU_PARA_ENTREGA',
+  'ENTREGUE',
+  'CANCELADO',
+];
 
 export type KitchenAction = 'start' | 'ready' | 'cancel';
 const FROM: Record<KitchenAction, OrderStatus[]> = {
@@ -28,6 +40,19 @@ export class KitchenService {
       order: { paidAt: 'ASC' }, // ordem de chegada
     });
     return (await loadDetails(this.db.manager, orders)).map(toKitchenView);
+  }
+
+  // Últimos pedidos atendidos, do mais recente para o mais antigo. `paidAt` não nulo: pedido que
+  // nunca foi pago (expirou ou foi cancelado antes do pagamento) nunca passou pela cozinha.
+  async history() {
+    const orders = await this.db.getRepository(Order).find({
+      where: { status: In(HISTORY_STATUSES), paidAt: Not(IsNull()) },
+      order: { statusChangedAt: 'DESC' },
+      take: HISTORY_LIMIT,
+    });
+    return (await loadDetails(this.db.manager, orders)).map(
+      toKitchenHistoryView,
+    );
   }
 
   act(action: KitchenAction, user: User, id: string) {

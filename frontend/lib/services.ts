@@ -1,7 +1,7 @@
 import { http, renewSession } from './api'
 import type {
   ReviewInput, AdminMenu, AdminOrder, Coupon, CouponInput, DeliverySettings, MenuItem, MenuItemInput, NewStaff, OpeningHour, Report, StaffUser, Category, OrderStatus,
-  Address, DeliveryOrder, KitchenOrder, LoginResponse, MenuResponse, Neighborhood, NewAddress, Order, PayInput,
+  Address, DeliveryOrder, KitchenHistoryOrder, KitchenOrder, LoginResponse, MenuResponse, Neighborhood, NewAddress, Order, PayInput,
   Quote, QuoteInput, RegisterInput, StoreStatus, User,
 } from './types'
 
@@ -25,6 +25,10 @@ export const meService = {
   get: () => get<User>('/me'),
   addresses: () => get<Address[]>('/me/addresses'),
   addAddress: (a: NewAddress) => post<Address>('/me/addresses', a),
+  updateProfile: (p: { name?: string; phone?: string }) => http.patch<User>('/me', p).then((r) => r.data),
+  changePassword: (currentPassword: string, newPassword: string) => http.put('/me/password', { currentPassword, newPassword }).then(() => undefined),
+  updateAddress: (id: string, a: NewAddress) => http.put<Address>(`/me/addresses/${id}`, a).then((r) => r.data),
+  removeAddress: (id: string) => http.delete(`/me/addresses/${id}`).then(() => undefined),
 }
 
 export const storeService = {
@@ -45,6 +49,7 @@ export const ordersService = {
 
 export const kitchenService = {
   list: () => get<KitchenOrder[]>('/kitchen/orders'),
+  history: () => get<KitchenHistoryOrder[]>('/kitchen/orders/history'),
   start: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/start`),
   ready: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/ready`),
   cancel: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/cancel`),

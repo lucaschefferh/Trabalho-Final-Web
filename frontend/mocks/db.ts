@@ -1,4 +1,4 @@
-import type { Address, Order } from '@/lib/types'
+import type { Address, Order, PaymentMethod } from '@/lib/types'
 import { categories, coupons, feeBands, menuItems, seedUsers, store, zones, type MockUser } from './seed'
 
 // "Banco" do mock: vive no localStorage e é sincronizado entre abas (BroadcastChannel),
@@ -9,6 +9,7 @@ interface Db {
   orders: Order[]
   orderOwner: Record<string, string> // orderId -> userId
   orderCourier: Record<string, string> // orderId -> userId do entregador
+  orderPayment: Record<string, PaymentMethod> // orderId -> forma do pagamento aprovado
   nextOrderNumber: number
 }
 
@@ -18,7 +19,7 @@ const fresh = (): Db => ({
   addresses: {
     u1: [{ id: 'ad1', cep: '85892-000', neighborhood: 'Centro', street: 'Rua das Flores', number: '100' }],
   },
-  orders: [], orderOwner: {}, orderCourier: {}, nextOrderNumber: 1001,
+  orders: [], orderOwner: {}, orderCourier: {}, orderPayment: {}, nextOrderNumber: 1001,
 })
 
 const load = (): Db => {

@@ -13,13 +13,14 @@ import { authService } from '@/lib/services'
 import { type LoginForm, loginSchema } from '@/schemas/auth'
 import { ErrorBox, errMsg, Field, PasswordInput } from '../_components/ui'
 import { homeFor, useAuth } from '../_providers/auth'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 function LoginContent() {
   const { user, login } = useAuth()
   const router = useRouter()
   // Só aceita caminhos internos (evita open redirect: ver lib/safeRedirect.ts para os truques cobertos).
   const from = safeRedirect(useSearchParams().get('from'))
-  const { register, handleSubmit, getValues, formState: { errors } } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
+  const { register, handleSubmit, getValues, watch, formState: { errors } } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
   const m = useMutation({
     mutationFn: (v: LoginForm) => login(v.email, v.password),
@@ -33,6 +34,8 @@ function LoginContent() {
   useEffect(() => { if (user && !m.isPending && !m.isSuccess) router.replace(homeFor[user.role]) }, [user, m.isPending, m.isSuccess, router])
 
   const unconfirmed = m.error && errMsg(m.error) === 'EMAIL_NAO_CONFIRMADO'
+  // "E-mail não confirmado" é sobre a conta: só trocar o e-mail o invalida; já "senha inválida" some ao editar qualquer campo.
+  useClearErrorOnEdit(watch, [m, resend], (field) => !unconfirmed || field === 'email')
 
   return (
     <AuthLayout>

@@ -28,6 +28,18 @@ export const passwordReset = (url: string): EmailContent => ({
   note: 'O link vale por 30 minutos e funciona uma única vez. Se não foi você, ignore este e-mail.',
 });
 
+export const passwordChanged = (name: string, url: string): EmailContent => ({
+  subject: 'Sua senha foi alterada',
+  eyebrow: 'Segurança',
+  title: 'Senha alterada com sucesso',
+  paragraphs: [
+    `Olá, ${name}!`,
+    'A senha da sua conta acabou de ser alterada e as sessões abertas foram encerradas. Entre novamente com a nova senha.',
+  ],
+  button: { label: 'Entrar', url },
+  note: 'Se não foi você, redefina a senha agora pela opção "Esqueci a senha" e fale com a administração.',
+});
+
 export interface OrderMail {
   number: number;
   url: string;

@@ -10,11 +10,12 @@ import { useForm } from 'react-hook-form'
 import { authService, storeService } from '@/lib/services'
 import { type RegisterForm, registerSchema } from '@/schemas/auth'
 import { ErrorBox, Field, PasswordInput } from '../_components/ui'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 export default function CadastroPage() {
   const hoods = useQuery({ queryKey: ['neighborhoods'], queryFn: storeService.neighborhoods })
   const router = useRouter()
-  const { register, handleSubmit, formState: { errors } } = useForm<RegisterForm>({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema), defaultValues: { consent: false },
   })
   // Cadastro feito: o próximo passo é digitar o código recebido por e-mail.
@@ -22,6 +23,7 @@ export default function CadastroPage() {
     mutationFn: (v: RegisterForm) => authService.register({ ...v, consent: true }),
     onSuccess: (_, v) => { setPendingEmail(v.email); router.push('/confirmar-email') },
   })
+  useClearErrorOnEdit(watch, [m])
 
   return (
     <AuthLayout>

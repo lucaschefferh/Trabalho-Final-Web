@@ -213,7 +213,7 @@ describe('fluxos do contrato', () => {
     const [ticket] = (await t.call('GET', '/kitchen/orders', kitchen())).body;
     expect(ticket.id).toBe(order.id);
     expect(ticket).not.toHaveProperty('address');
-    expect(ticket).not.toHaveProperty('customerName');
+    expect(ticket.customerName).toBe('Cliente'); // só o primeiro nome
     expect(JSON.stringify(ticket)).not.toContain('Cliente Demo');
 
     expect(
@@ -224,13 +224,36 @@ describe('fluxos do contrato', () => {
     expect(
       (await t.call('POST', `/orders/${order.id}/cancel`, client())).status,
     ).toBe(409); // preparo começou
+    expect(
+      (await t.call('GET', '/kitchen/orders/history', kitchen())).body,
+    ).toEqual([]); // em preparo ainda é fila, não histórico
     await t.call('POST', `/kitchen/orders/${order.id}/ready`, kitchen());
+    const [done] = (await t.call('GET', '/kitchen/orders/history', kitchen()))
+      .body;
+    expect(done).toMatchObject({
+      id: order.id,
+      status: 'PRONTO',
+      customerName: 'Cliente',
+    });
+    expect(done).not.toHaveProperty('address');
+    expect(JSON.stringify(done)).not.toContain('Rua das Flores');
 
     const [queued] = (await t.call('GET', '/deliveries/queue', courier())).body;
     expect(queued.neighborhood).toBe('Centro');
+    expect(queued).toMatchObject({
+      subtotalCents: 5600,
+      discountCents: 500,
+      deliveryFeeCents: 500,
+      totalCents: 5600,
+      couponCode: 'DESC5',
+    });
+    expect(['PIX', 'CARTAO']).toContain(queued.paymentMethod);
+    expect(queued.lines[0].itemName).toBe('Smash Clássico');
     expect(queued).not.toHaveProperty('address');
     expect(queued).not.toHaveProperty('customerName');
+    expect(queued).not.toHaveProperty('customerPhone');
     expect(JSON.stringify(queued)).not.toContain('Rua das Flores');
+    expect(JSON.stringify(queued)).not.toContain('90000-0001');
 
     const race = await Promise.all(
       [t.tokens.ENTREGADOR, courier2].map((token) =>
@@ -244,8 +267,12 @@ describe('fluxos do contrato', () => {
         : [courier2, t.tokens.ENTREGADOR];
     expect(race.find((r) => r.status === 200)!.body).toMatchObject({
       customerName: 'Cliente',
+      customerPhone: '(45) 90000-0001', // só o entregador que aceitou
       address: { street: 'Rua das Flores' },
     });
+    expect(
+      (await t.call('GET', '/deliveries/mine', { token: winner })).body[0],
+    ).toMatchObject({ customerPhone: '(45) 90000-0001' });
     expect(
       (await t.call('GET', '/deliveries/mine', { token: loser })).body,
     ).toEqual([]);
@@ -260,13 +287,14 @@ describe('fluxos do contrato', () => {
         })
       ).status,
     ).toBe(404);
+    const delivered = await t.call('POST', `/deliveries/${order.id}/deliver`, {
+      token: winner,
+    });
+    expect(delivered.status).toBe(200);
+    expect(delivered.body).not.toHaveProperty('customerPhone'); // entregue: sem telefone
     expect(
-      (
-        await t.call('POST', `/deliveries/${order.id}/deliver`, {
-          token: winner,
-        })
-      ).status,
-    ).toBe(200);
+      (await t.call('GET', '/deliveries/mine', { token: winner })).body[0],
+    ).not.toHaveProperty('customerPhone');
     expect((await review({ target: 'ORDER', rating: 4.5 })).status).toBe(422);
     expect(
       (await review({ target: 'ORDER', rating: 5, comment: 'Ótimo' })).status,

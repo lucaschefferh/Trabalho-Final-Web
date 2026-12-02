@@ -10,6 +10,7 @@ import type { Category, MenuItem, MenuItemInput } from '@/lib/types'
 import { type ItemForm, itemSchema } from '@/schemas/admin'
 import { Modal } from './Modal'
 import { ErrorBox, Field } from './ui'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 const toForm = (i?: MenuItem): ItemForm => i ? {
   name: i.name, description: i.description, categoryId: i.categoryId, price: toReais(i.priceCents), stock: i.stock, active: i.active, imageUrl: i.imageUrl ?? '',
@@ -48,13 +49,14 @@ function Choices({ control, register, index, errors }: { control: Control<ItemFo
 
 export function ItemEditor({ item, categories, onClose }: { item?: MenuItem; categories: Category[]; onClose: () => void }) {
   const qc = useQueryClient()
-  const { register, control, handleSubmit, formState: { errors } } = useForm<ItemForm>({ resolver: zodResolver(itemSchema), defaultValues: toForm(item) })
+  const { register, control, handleSubmit, watch, formState: { errors } } = useForm<ItemForm>({ resolver: zodResolver(itemSchema), defaultValues: toForm(item) })
   const addons = useFieldArray({ control, name: 'addons' })
   const groups = useFieldArray({ control, name: 'groups' })
   const save = useMutation({
     mutationFn: (f: ItemForm) => (item ? adminService.updateItem(item.id, toInput(f)) : adminService.createItem(toInput(f))),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin'] }); qc.invalidateQueries({ queryKey: ['menu'] }); onClose() },
   })
+  useClearErrorOnEdit(watch, [save])
 
   return (
     <Modal wide title={item ? `Editar: ${item.name}` : 'Novo item'} onClose={onClose}

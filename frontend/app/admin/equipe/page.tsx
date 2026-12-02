@@ -8,6 +8,7 @@ import type { StaffRole } from '@/lib/types'
 import { type StaffForm, staffSchema } from '@/schemas/admin'
 import { ErrorBox, Field, PasswordInput } from '../../_components/ui'
 import { useAuth } from '../../_providers/auth'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 const ROLE: Record<StaffRole, string> = { COZINHEIRO: 'Cozinheiro', ENTREGADOR: 'Entregador', ADMIN: 'Administrador' }
 
@@ -15,8 +16,9 @@ export default function AdminEquipePage() {
   const qc = useQueryClient()
   const { user } = useAuth()
   const q = useQuery({ queryKey: ['admin', 'staff'], queryFn: adminService.staff })
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<StaffForm>({ resolver: zodResolver(staffSchema), defaultValues: { role: 'COZINHEIRO' } })
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<StaffForm>({ resolver: zodResolver(staffSchema), defaultValues: { role: 'COZINHEIRO' } })
   const create = useMutation({ mutationFn: adminService.createStaff, onSuccess: () => { reset({ name: '', email: '', password: '', role: 'COZINHEIRO' }); qc.invalidateQueries({ queryKey: ['admin'] }) } })
+  useClearErrorOnEdit(watch, [create])
   const toggle = useMutation({ mutationFn: ({ id, active }: { id: string; active: boolean }) => adminService.setStaffActive(id, active), onSettled: () => qc.invalidateQueries({ queryKey: ['admin'] }) })
 
   return (
