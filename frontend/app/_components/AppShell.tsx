@@ -209,15 +209,18 @@ function BagDrawer({ onClose }: { onClose: () => void }) {
 
 function ProfileDrawer({ onClose }: { onClose: () => void }) {
   const { user, logout } = useAuth()
+  const cart = useCart()
   const router = useRouter()
   const [error, setError] = useState<unknown>(null)
   const confirm = useConfirm()
   const go = (href: string) => { onClose(); router.push(href) }
+  // A sacola fica no navegador, não na conta: ao sair, ela vai junto, para a próxima pessoa não herdar os itens.
+  const leave = async () => { await logout(); cart.clear(); onClose(); router.push('/login') }
   const row = 'flex w-full items-center gap-3 rounded-xl bg-sand p-4 text-left text-[15px] font-semibold text-ink transition hover:bg-sand-3'
 
   const remove = async () => {
     if (!(await confirm({ title: 'Excluir sua conta?', description: 'Seus dados pessoais serão anonimizados e isso não pode ser desfeito.', confirmLabel: 'Excluir conta' }))) return
-    try { await authService.deleteAccount(); await logout(); onClose(); router.push('/login') } catch (e) { setError(e) }
+    try { await authService.deleteAccount(); await leave() } catch (e) { setError(e) }
   }
 
   return (
@@ -234,7 +237,7 @@ function ProfileDrawer({ onClose }: { onClose: () => void }) {
           {user.role === 'CLIENTE' && <button className={row} onClick={() => go('/configuracoes')}><Settings size={20} className="text-brand" />Configurações</button>}
           {user.role === 'CLIENTE' && <button className={row} onClick={remove}><Trash2 size={20} className="text-brand" />Excluir conta</button>}
           {!!error && <p role="alert" className="alert alert-error">{errMsg(error)}</p>}
-          <button className={`${row} !bg-white border border-sand-4`} onClick={async () => { await logout(); onClose(); router.push('/login') }}><LogOut size={20} className="text-brand" />Sair</button>
+          <button className={`${row} !bg-white border border-sand-4`} onClick={leave}><LogOut size={20} className="text-brand" />Sair</button>
         </div>
       ) : (
         <div className="space-y-3">
