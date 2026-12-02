@@ -109,6 +109,22 @@ export const handlers = [
 
   // ---------- Perfil ----------
   http.get('/api/me', ({ request }) => { const g = guard(request); return g.res ?? HttpResponse.json(toUser(g.user!)) }),
+  http.patch('/api/me', async ({ request }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const b = (await request.json()) as { name?: string; phone?: string }
+    if (b.name !== undefined) g.user!.name = b.name.trim()
+    if (b.phone !== undefined) g.user!.phone = b.phone
+    save()
+    return HttpResponse.json(toUser(g.user!))
+  }),
+  http.put('/api/me/password', async ({ request }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const b = (await request.json()) as { currentPassword: string; newPassword: string }
+    if (b.currentPassword !== g.user!.password) return err(400, 'Senha atual incorreta.', 'Bad Request')
+    if (b.newPassword === b.currentPassword) return err(400, 'A nova senha precisa ser diferente da atual.', 'Bad Request')
+    g.user!.password = b.newPassword; save()
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.delete('/api/me', ({ request }) => {
     const g = guard(request, 'CLIENTE'); if (g.res) return g.res
     const active = db.orders.some((o) => db.orderOwner[o.id] === g.user!.id && !['ENTREGUE', 'CANCELADO'].includes(o.status))
@@ -122,6 +138,21 @@ export const handlers = [
     const a: Address = { ...((await request.json()) as Omit<Address, 'id'>), id: `ad${uid()}` }
     ;(db.addresses[g.user!.id] ??= []).push(a); save()
     return HttpResponse.json(a, { status: 201 })
+  }),
+  http.put('/api/me/addresses/:id', async ({ request, params }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const list = db.addresses[g.user!.id] ?? []
+    const i = list.findIndex((a) => a.id === params.id)
+    if (i < 0) return err(404, 'Endereço não encontrado.', 'Not Found')
+    list[i] = { ...((await request.json()) as Omit<Address, 'id'>), id: list[i].id }; save()
+    return HttpResponse.json(list[i])
+  }),
+  http.delete('/api/me/addresses/:id', ({ request, params }) => {
+    const g = guard(request, 'CLIENTE'); if (g.res) return g.res
+    const list = db.addresses[g.user!.id] ?? []
+    if (!list.some((a) => a.id === params.id)) return err(404, 'Endereço não encontrado.', 'Not Found')
+    db.addresses[g.user!.id] = list.filter((a) => a.id !== params.id); save()
+    return new HttpResponse(null, { status: 204 })
   }),
 
   // ---------- Loja ----------

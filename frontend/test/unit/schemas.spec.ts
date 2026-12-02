@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { couponSchema, staffSchema } from '@/schemas/admin'
-import { confirmSchema, loginSchema, registerSchema } from '@/schemas/auth'
+import { addressEditSchema, changePasswordSchema, confirmSchema, loginSchema, profileSchema, registerSchema } from '@/schemas/auth'
 import { reviewSchema } from '@/schemas/review'
 
 const register = {
@@ -18,6 +18,33 @@ describe('schemas dos formulários', () => {
     expect(registerSchema.safeParse({ ...register, consent: false }).success).toBe(false)
     expect(registerSchema.safeParse({ ...register, phone: '123' }).success).toBe(false)
     expect(registerSchema.safeParse({ ...register, address: { ...register.address, cep: '1' } }).success).toBe(false)
+  })
+  it('perfil valida nome e telefone e ignora o e-mail', () => {
+    expect(profileSchema.safeParse({ name: 'Maria Silva', phone: '(45) 90000-0000' }).success).toBe(true)
+    expect(profileSchema.safeParse({ name: 'Ma', phone: '(45) 90000-0000' }).success).toBe(false)
+    expect(profileSchema.safeParse({ name: 'Maria Silva', phone: '123' }).success).toBe(false)
+    const parsed = profileSchema.parse({ name: 'Maria Silva', phone: '(45) 90000-0000', email: 'outro@demo.com' })
+    expect(parsed).not.toHaveProperty('email')
+  })
+  it('endereço editável aceita complemento opcional', () => {
+    const address = { cep: '85000-000', neighborhood: 'Centro', street: 'Rua das Flores', number: '1' }
+    expect(addressEditSchema.safeParse(address).success).toBe(true)
+    expect(addressEditSchema.safeParse({ ...address, complement: 'Apto 12' }).success).toBe(true)
+    expect(addressEditSchema.safeParse({ ...address, complement: 'x'.repeat(101) }).success).toBe(false)
+    expect(addressEditSchema.safeParse({ ...address, cep: '1' }).success).toBe(false)
+  })
+  it('troca de senha exige confirmação igual e senha nova diferente da atual', () => {
+    const ok = { currentPassword: 'senha-atual', newPassword: 'senha-nova', confirmPassword: 'senha-nova' }
+    expect(changePasswordSchema.safeParse(ok).success).toBe(true)
+    const issue = (v: object) => {
+      const r = changePasswordSchema.safeParse({ ...ok, ...v })
+      return r.success ? null : r.error.issues[0].path[0]
+    }
+    expect(issue({ confirmPassword: 'outra' })).toBe('confirmPassword')
+    expect(issue({ newPassword: 'senha-atual', confirmPassword: 'senha-atual' })).toBe('newPassword')
+    expect(issue({ newPassword: '12345', confirmPassword: '12345' })).toBe('newPassword')
+    expect(issue({ newPassword: 'x'.repeat(73), confirmPassword: 'x'.repeat(73) })).toBe('newPassword')
+    expect(issue({ currentPassword: '' })).toBe('currentPassword')
   })
   it('código de confirmação tem exatamente 6 números', () => {
     expect(confirmSchema.safeParse({ email: 'a@demo.com', code: '012345' }).success).toBe(true)
