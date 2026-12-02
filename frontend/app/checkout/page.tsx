@@ -8,12 +8,13 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { brl } from '@/lib/money'
 import { meService, ordersService, storeService } from '@/lib/services'
-import type { PayInput, QuoteInput } from '@/lib/types'
+import type { Address, PayInput, QuoteInput } from '@/lib/types'
 import { type AddressForm, addressSchema } from '@/schemas/auth'
-import { MapPin, Tag } from 'lucide-react'
+import { MapPin, Tag, Trash2 } from 'lucide-react'
 import { ErrorBox, Field, Photo } from '../_components/ui'
 import { PayForm } from '../_components/PayForm'
 import { useAuth } from '../_providers/auth'
+import { useConfirm } from '../_providers/confirm'
 import { useCart } from '../_providers/cart'
 import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
@@ -25,6 +26,7 @@ export default function CheckoutPage() {
   const cart = useCart()
   const router = useRouter()
   const qc = useQueryClient()
+  const confirm = useConfirm()
 
   const addresses = useQuery({ queryKey: ['addresses'], queryFn: meService.addresses, enabled: !!user })
   const hoods = useQuery({ queryKey: ['neighborhoods'], queryFn: storeService.neighborhoods })
@@ -54,6 +56,19 @@ export default function CheckoutPage() {
     onSuccess: (a) => { qc.invalidateQueries({ queryKey: ['addresses'] }); setPickedId(a.id); setAdding(false); addrForm.reset() },
   })
   useClearErrorOnEdit(addrForm.watch, [addAddr])
+
+  // Tira o endereço da lista na hora: com ele ainda em cache, o cálculo do frete seguiria usando um id que já não existe.
+  const removeAddr = useMutation({
+    mutationFn: (a: Address) => meService.removeAddress(a.id),
+    onSuccess: (_, a) => {
+      qc.setQueryData<Address[]>(['addresses'], (list) => list?.filter((x) => x.id !== a.id))
+      if (pickedId === a.id) setPickedId(undefined)
+      qc.invalidateQueries({ queryKey: ['addresses'] })
+    },
+  })
+  const askRemove = async (a: Address) => {
+    if (await confirm({ title: 'Remover este endereço?', description: `${a.street}, ${a.number}. Pedidos já feitos não são afetados.`, confirmLabel: 'Remover' })) removeAddr.mutate(a)
+  }
 
   const place = useMutation({
     mutationFn: async () => {
@@ -96,9 +111,14 @@ export default function CheckoutPage() {
                   <input type="radio" name="addr" className="sr-only" checked={addressId === a.id} onChange={() => setPickedId(a.id)} />
                   <span className="flex-1"><b className="block text-[15px]">{a.street}, {a.number}</b><span className={`text-sm ${addressId === a.id ? 'text-white/70' : 'text-muted'}`}>{a.neighborhood} · CEP {a.cep}</span></span>
                   {addressId === a.id && <span className="chip !bg-brand !text-white">Selecionado</span>}
+                  <button type="button" aria-label={`Remover endereço ${a.street}, ${a.number}`} disabled={removeAddr.isPending}
+                    className={`shrink-0 transition ${addressId === a.id ? 'text-white/70 hover:text-white' : 'text-muted hover:text-brand'}`}
+                    onClick={() => askRemove(a)}><Trash2 size={18} /></button>
                 </label>
               ))}
             </div>
+            <ErrorBox error={removeAddr.error} />
+            {addresses.data?.length === 0 && !adding && <p className="text-sm text-muted">Você não tem endereço cadastrado. Adicione um para continuar.</p>}
             {adding ? (
               <form noValidate className="mt-5 border-t border-sand-3 pt-5" onSubmit={addrForm.handleSubmit((v) => addAddr.mutate(v))}>
                 <div className="grid gap-x-4 sm:grid-cols-2">
