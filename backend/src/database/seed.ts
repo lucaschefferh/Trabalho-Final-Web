@@ -76,3 +76,23 @@ export async function seed(db: DataSource, { reset = false } = {}) {
     return true;
   });
 }
+
+// Acrescenta ao cardápio o que o seed tem e o banco ainda não (categorias e itens, por id).
+// Não altera nem apaga nada: serve para bancos já populados receberem itens novos sem o `--reset`.
+// Atenção: um item do seed que o admin tenha excluído volta, porque o id deixa de existir no banco.
+export async function completeMenu(db: DataSource) {
+  return db.transaction(async (m) => {
+    const added = { categories: 0, items: 0 };
+    for (const category of data.categories) {
+      if (await m.existsBy(Category, { id: category.id })) continue;
+      await m.insert(Category, { ...category });
+      added.categories++;
+    }
+    for (const item of data.menuItems) {
+      if (await m.existsBy(MenuItem, { id: item.id })) continue;
+      await m.insert(MenuItem, { ...item });
+      added.items++;
+    }
+    return added;
+  });
+}

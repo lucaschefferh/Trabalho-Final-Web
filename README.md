@@ -19,7 +19,7 @@ pnpm db:start                          # PostgreSQL isolado em ./pgdata, porta 5
 pnpm seed                              # cria o schema e os dados de demonstração
 pnpm dev                               # API :3000 (Swagger em /docs), front :5173 sem mocks e MailHog (se instalado)
 ```
-`pnpm seed --reset` apaga tudo e recria os dados. `pnpm db:stop` desliga o banco.
+`pnpm seed --reset` apaga tudo e recria os dados; `pnpm seed --menu` só acrescenta ao cardápio os itens novos do seed, sem apagar nada. `pnpm db:stop` desliga o banco.
 
 **Stack completa com Docker:**
 ```bash

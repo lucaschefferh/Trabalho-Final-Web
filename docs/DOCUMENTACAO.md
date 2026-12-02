@@ -658,6 +658,7 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 | `docker compose up -d` | Sobe tudo |
 | `docker compose exec backend pnpm seed` | Cria os dados de demonstração |
 | `docker compose exec backend pnpm seed --reset` | Apaga tudo e recria os dados |
+| `docker compose exec backend pnpm seed --menu` | Só acrescenta ao cardápio os itens do seed que o banco ainda não tem; não altera nem apaga nada (um item do seed que o admin tenha excluído volta) |
 | `docker compose down` | Derruba os contêineres e **mantém** o volume do banco |
 | `docker compose down -v` | Derruba e **apaga** o banco |
 | `pnpm install` / `pnpm dev` / `pnpm seed` | Fluxo sem Docker (PostgreSQL local na porta 5433) |
@@ -668,7 +669,7 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 
 - **Usuários** (senha `123456`): `cliente@demo.com`, `cozinha@demo.com`, `entregador@demo.com`, `entregador2@demo.com`, `admin@demo.com`.
 - **Cupons**: `BEMVINDO10` (10%, pedido mínimo), `FRETEGRATIS`, `DESC5` (valor fixo) e `EXPIRADO` (data final no passado, mas ainda aceito).
-- **Cardápio** com categorias, fotos, opções obrigatórias, adicionais e ingredientes removíveis; **bairros e faixas** de Santa Helena (seção 7.3); loja aberta o dia todo.
+- **Cardápio** com 14 itens em 4 categorias (hambúrgueres, acompanhamentos, bebidas e sobremesas), fotos, opções obrigatórias, adicionais e ingredientes removíveis; **bairros e faixas** de Santa Helena (seção 7.3); loja aberta o dia todo.
 
 ---
 
