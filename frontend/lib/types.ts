@@ -130,12 +130,16 @@ export interface OrderStatusEvent { orderId: string; status: OrderStatus }
 export type KitchenOrder = Pick<Order, 'id' | 'number' | 'status' | 'customerName' | 'lines' | 'history'> & { paidAt: string }
 export type KitchenHistoryOrder = KitchenOrder & { statusChangedAt: string }
 
-export type DeliveryOrder = Pick<Order, 'id' | 'number' | 'status' | 'lines' | 'totalCents' | 'history'> & {
+export type DeliveryOrder = Pick<Order, 'id' | 'number' | 'status' | 'lines' | 'history' | 'subtotalCents' | 'discountCents' | 'deliveryFeeCents' | 'freeShipping' | 'totalCents' | 'couponCode'> & {
+  // Tudo sobre o pedido, mas do cliente só o bairro; o resto vem depois de aceitar.
   neighborhood: string
+  paymentMethod?: PaymentMethod
+  paidAt?: string
   readyAt: string
   // Só depois de aceitar a entrega o entregador vê o endereço completo e o nome:
   address?: Address
   customerName?: string
+  customerPhone?: string // só enquanto a entrega está em andamento, para contato em caso de incidente
 }
 
 // ---------- Administração (PRD §4, RF2, RF4, RF8, RF10) ----------
