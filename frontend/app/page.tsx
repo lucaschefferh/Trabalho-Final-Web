@@ -41,7 +41,7 @@ function ReorderRow({ onDone }: { onDone: () => void }) {
   return (
     <section aria-label="Peça de novo" className="mb-10">
       <h2 className="mb-4 text-xl">Peça de novo</h2>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {recent.map((o) => (
           <article key={o.id} className="flex items-center gap-4 rounded-[20px] bg-white p-4 shadow-card">
             <Photo src={o.lines[0]?.imageUrl} className="h-16 w-16 shrink-0 rounded-xl" />
