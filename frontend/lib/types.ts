@@ -126,7 +126,9 @@ export interface PayInput { method: PaymentMethod; cardLast4?: string }
 export interface OrderStatusEvent { orderId: string; status: OrderStatus }
 
 // ---------- Cozinha (RF6) e entregas (RF7): visões enxutas, sem dados pessoais do cliente ----------
-export type KitchenOrder = Pick<Order, 'id' | 'number' | 'status' | 'lines' | 'history'> & { paidAt: string }
+// A cozinha vê só o primeiro nome do cliente (`customerName`), nunca endereço nem telefone.
+export type KitchenOrder = Pick<Order, 'id' | 'number' | 'status' | 'customerName' | 'lines' | 'history'> & { paidAt: string }
+export type KitchenHistoryOrder = KitchenOrder & { statusChangedAt: string }
 
 export type DeliveryOrder = Pick<Order, 'id' | 'number' | 'status' | 'lines' | 'totalCents' | 'history'> & {
   neighborhood: string

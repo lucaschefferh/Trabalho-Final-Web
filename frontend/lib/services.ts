@@ -1,7 +1,7 @@
 import { http, renewSession } from './api'
 import type {
   ReviewInput, AdminMenu, AdminOrder, Coupon, CouponInput, DeliverySettings, MenuItem, MenuItemInput, NewStaff, OpeningHour, Report, StaffUser, Category, OrderStatus,
-  Address, DeliveryOrder, KitchenOrder, LoginResponse, MenuResponse, Neighborhood, NewAddress, Order, PayInput,
+  Address, DeliveryOrder, KitchenHistoryOrder, KitchenOrder, LoginResponse, MenuResponse, Neighborhood, NewAddress, Order, PayInput,
   Quote, QuoteInput, RegisterInput, StoreStatus, User,
 } from './types'
 
@@ -49,6 +49,7 @@ export const ordersService = {
 
 export const kitchenService = {
   list: () => get<KitchenOrder[]>('/kitchen/orders'),
+  history: () => get<KitchenHistoryOrder[]>('/kitchen/orders/history'),
   start: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/start`),
   ready: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/ready`),
   cancel: (id: string) => post<KitchenOrder>(`/kitchen/orders/${id}/cancel`),

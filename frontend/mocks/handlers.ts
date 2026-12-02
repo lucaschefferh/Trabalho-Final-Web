@@ -1,5 +1,5 @@
 import { http, HttpResponse, sse } from 'msw'
-import type { Address, DeliveryOrder, KitchenOrder, LoginResponse, Order, OrderLineInput, QuoteInput, RegisterInput, ReviewInput, Role, User } from '@/lib/types'
+import type { Address, DeliveryOrder, KitchenHistoryOrder, KitchenOrder, LoginResponse, Order, OrderLineInput, QuoteInput, RegisterInput, ReviewInput, Role, User } from '@/lib/types'
 import { bus, db, getRefreshUser, publish, save, setRefreshUser, uid } from './db'
 import { quote, RuleError, unitPrice, validateLine } from './pricing'
 import { adminHandlers } from './admin'
@@ -263,7 +263,18 @@ export const handlers = [
     const list: KitchenOrder[] = db.orders
       .filter((o) => o.status === 'PAGO' || o.status === 'EM_PREPARO')
       .sort((a, b) => paidAt(a).localeCompare(paidAt(b))) // ordem de chegada
-      .map((o) => ({ id: o.id, number: o.number, status: o.status, lines: o.lines, history: o.history, paidAt: paidAt(o) }))
+      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o) }))
+    return HttpResponse.json(list)
+  }),
+  // Histórico: últimos 20 pedidos que já saíram da fila e foram pagos (pedido nunca pago não passou pela cozinha).
+  http.get('/api/kitchen/orders/history', ({ request }) => {
+    const g = guard(request, 'COZINHEIRO'); if (g.res) return g.res
+    const changedAt = (o: Order) => o.history.at(-1)?.at ?? o.createdAt
+    const list: KitchenHistoryOrder[] = db.orders
+      .filter((o) => ['PRONTO', 'SAIU_PARA_ENTREGA', 'ENTREGUE', 'CANCELADO'].includes(o.status) && o.history.some((h) => h.to === 'PAGO'))
+      .sort((a, b) => changedAt(b).localeCompare(changedAt(a)))
+      .slice(0, 20)
+      .map((o) => ({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o), statusChangedAt: changedAt(o) }))
     return HttpResponse.json(list)
   }),
   ...(['start', 'ready', 'cancel'] as const).map((action) =>
@@ -277,7 +288,7 @@ export const handlers = [
       if (action === 'ready') { setStatus(o, 'PRONTO', g.user!.name); publish('order.ready', { orderId: o.id }, 'ENTREGADOR') }
       if (action === 'cancel') cancelOrder(o, g.user!.name)
       save()
-      return HttpResponse.json({ id: o.id, number: o.number, status: o.status, lines: o.lines, history: o.history, paidAt: paidAt(o) } satisfies KitchenOrder)
+      return HttpResponse.json({ id: o.id, number: o.number, status: o.status, customerName: o.customerName, lines: o.lines, history: o.history, paidAt: paidAt(o) } satisfies KitchenOrder)
     }),
   ),
 

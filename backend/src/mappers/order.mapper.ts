@@ -28,14 +28,21 @@ export const toOrderView = ({
   reviews,
 });
 
-// Cozinha: sem nenhum dado pessoal do cliente.
+// Cozinha: só o primeiro nome do cliente (`customerName` já é gravado assim). Nunca endereço nem telefone.
 export const toKitchenView = ({ order: o, lines, history }: Details) => ({
   id: o.id,
   number: o.number,
   status: o.status,
+  customerName: o.customerName,
   lines,
   history,
   paidAt: (o.paidAt ?? o.createdAt).toISOString(),
+});
+
+// Histórico da cozinha: o mesmo cartão, com o momento da última mudança de situação.
+export const toKitchenHistoryView = (details: Details) => ({
+  ...toKitchenView(details),
+  statusChangedAt: details.order.statusChangedAt.toISOString(),
 });
 
 // Fila de entregas: só o bairro.

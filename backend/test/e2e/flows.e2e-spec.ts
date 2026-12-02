@@ -213,7 +213,7 @@ describe('fluxos do contrato', () => {
     const [ticket] = (await t.call('GET', '/kitchen/orders', kitchen())).body;
     expect(ticket.id).toBe(order.id);
     expect(ticket).not.toHaveProperty('address');
-    expect(ticket).not.toHaveProperty('customerName');
+    expect(ticket.customerName).toBe('Cliente'); // só o primeiro nome
     expect(JSON.stringify(ticket)).not.toContain('Cliente Demo');
 
     expect(
@@ -224,7 +224,19 @@ describe('fluxos do contrato', () => {
     expect(
       (await t.call('POST', `/orders/${order.id}/cancel`, client())).status,
     ).toBe(409); // preparo começou
+    expect(
+      (await t.call('GET', '/kitchen/orders/history', kitchen())).body,
+    ).toEqual([]); // em preparo ainda é fila, não histórico
     await t.call('POST', `/kitchen/orders/${order.id}/ready`, kitchen());
+    const [done] = (await t.call('GET', '/kitchen/orders/history', kitchen()))
+      .body;
+    expect(done).toMatchObject({
+      id: order.id,
+      status: 'PRONTO',
+      customerName: 'Cliente',
+    });
+    expect(done).not.toHaveProperty('address');
+    expect(JSON.stringify(done)).not.toContain('Rua das Flores');
 
     const [queued] = (await t.call('GET', '/deliveries/queue', courier())).body;
     expect(queued.neighborhood).toBe('Centro');

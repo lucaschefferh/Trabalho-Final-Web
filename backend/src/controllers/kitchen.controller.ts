@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../decorators/auth.decorators.js';
 import type { User } from '../models/index.js';
 import { KitchenService } from '../services/kitchen.service.js';
@@ -11,9 +11,20 @@ import { KitchenService } from '../services/kitchen.service.js';
 export class KitchenController {
   constructor(private readonly kitchen: KitchenService) {}
 
+  @ApiOperation({ summary: 'Fila da cozinha (pagos e em preparo)' })
   @Get()
   list() {
     return this.kitchen.list();
+  }
+
+  @ApiOperation({
+    summary: 'Histórico: últimos 20 pedidos atendidos',
+    description:
+      'Prontos, a caminho, entregues e cancelados (só pedidos que foram pagos), do mais recente para o mais antigo. Mostra o primeiro nome do cliente, nunca endereço nem telefone.',
+  })
+  @Get('history')
+  history() {
+    return this.kitchen.history();
   }
 
   @Post(':id/start')
