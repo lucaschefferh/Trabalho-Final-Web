@@ -117,9 +117,27 @@ describe('fluxos do contrato', () => {
     });
     expect(second.status).toBe(200);
     expect(second.cookie).not.toBe(first.cookie);
+    // Recarga rápida: o navegador pode abandonar a página depois de o servidor girar o token. Repetir o token
+    // recém-usado vale por uma janela curta (10 s) e dá uma sessão nova; passada a janela, ele já não vale.
+    const replay = await t.call('POST', '/auth/refresh', {
+      cookie: first.cookie,
+    });
+    expect(replay.status).toBe(200);
+    const ageUsedTokens = () =>
+      t.db.query(
+        `UPDATE refresh_tokens SET "usedAt" = now() - interval '1 minute'
+         WHERE "usedAt" IS NOT NULL AND "userId" = (SELECT id FROM users WHERE email = 'maria@demo.com')`,
+      );
+    await ageUsedTokens();
     expect(
       (await t.call('POST', '/auth/refresh', { cookie: first.cookie })).status,
     ).toBe(401);
+
+    // Uma sessão que acabou de girar o token: o token anterior está dentro da janela de tolerância.
+    const recent = await t.call('POST', '/auth/refresh', {
+      cookie: replay.cookie,
+    });
+    expect(recent.status).toBe(200);
 
     const unknown = await t.call('POST', '/auth/forgot-password', {
       body: { email: 'ninguem@demo.com' },
@@ -143,9 +161,11 @@ describe('fluxos do contrato', () => {
     expect((await t.call('POST', '/auth/reset-password', reset)).status).toBe(
       400,
     );
-    expect(
-      (await t.call('POST', '/auth/refresh', { cookie: second.cookie })).status,
-    ).toBe(401); // sessões caem
+    // As sessões caem, inclusive a que girou o token há instantes e ainda estaria na janela de tolerância.
+    for (const cookie of [second.cookie, replay.cookie, recent.cookie])
+      expect((await t.call('POST', '/auth/refresh', { cookie })).status).toBe(
+        401,
+      );
 
     const logged = await t.call('POST', '/auth/login', {
       body: { ...creds, password: 'novaSenha1' },

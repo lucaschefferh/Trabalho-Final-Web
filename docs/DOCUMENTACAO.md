@@ -434,9 +434,9 @@ sequenceDiagram
     A-->>F: novo accessToken + novo cookie (o anterior foi invalidado)
 ```
 
-- **Rotação do refresh**: cada refresh token vale **uma vez**. O consumo é atômico no banco; usar de novo um token já consumido responde 401.
+- **Rotação do refresh**: cada refresh token vale **uma vez**. O consumo é atômico no banco; usar de novo um token já consumido responde 401, **exceto numa janela de 10 s** (`REFRESH_GRACE_MS`): numa recarga rápida o navegador pode abandonar a página depois de o servidor já ter girado o token, e o cookie novo nunca chega. Dentro da janela o token repetido ainda vale e gera uma sessão nova; o instante do primeiro uso não desliza (`COALESCE`), então a janela não se renova sozinha.
 - **Renovação sem corrida**: o front nunca faz duas renovações em paralelo, nem na mesma aba (promessa compartilhada) nem entre abas (Web Locks). Com refresh de uso único, duas renovações simultâneas derrubariam a sessão.
-- **Logout** revoga o refresh token no servidor e apaga o cookie.
+- **Logout** revoga o refresh token no servidor (expira na hora, sem ficar na janela de tolerância) e apaga o cookie. Troca e redefinição de senha e a desativação de um funcionário usam `revokeSessions`, que expira **todos** os refresh tokens do usuário, inclusive os girados há poucos segundos.
 - **Sem enumeração de usuários**: login e "esqueci a senha" respondem igual para e-mail existente e inexistente (o login compara com um hash falso quando o usuário não existe, para o tempo de resposta não revelar nada).
 - **Conta desativada**: login recusado com 403 "Conta desativada…". **E-mail não confirmado**: 403 `EMAIL_NAO_CONFIRMADO`.
 
@@ -478,7 +478,7 @@ Antes da apresentação foi feita uma auditoria com a aplicação rodando (Docke
 | Cabeçalhos de segurança (`helmet`) | Não aplicados; `X-Powered-By: Express` está exposto |
 | Cookie `Secure` | Não definido (necessário em HTTPS, em produção) |
 | Swagger em `/docs` | Público (aceitável em ambiente de estudo) |
-| Rotação do refresh | Reuso de um refresh antigo é recusado, mas **não** revoga a cadeia inteira |
+| Rotação do refresh | Reuso de um refresh antigo é recusado depois da janela de 10 s, mas **não** revoga a cadeia inteira. Dentro da janela, o token anterior continua valendo (compromisso para não deslogar quem recarrega rápido); logout revoga só o token apresentado, então um token girado há menos de 10 s ainda poderia ser repetido |
 
 ---
 
@@ -681,7 +681,7 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 
 | Tipo | Ferramenta | Onde | Comando |
 |---|---|---|---|
-| Unitários do back (22 arquivos, 145 testes) | Vitest | `backend/test/unit/` | `pnpm --filter backend test` |
+| Unitários do back (22 arquivos, 149 testes) | Vitest | `backend/test/unit/` | `pnpm --filter backend test` |
 | e2e do back (fluxos e matriz de papéis) | Vitest + PostgreSQL | `backend/test/e2e/` | `pnpm test:e2e` (usa o banco `delivery_test`, apagado a cada execução) |
 | Coleção Postman | Newman | `backend/test/postman/` | `pnpm test:postman` (com a API rodando) |
 | Unitários do front (6 arquivos, 50 testes) | Vitest | `frontend/mocks/*.spec.ts`, `frontend/test/unit/` | `pnpm --filter frontend test` |
@@ -766,7 +766,7 @@ Variáveis do front (definidas no `docker-compose.yml`): `API_PROXY` (destino do
 | Front antes do back-end, com MSW e testes como contrato | Permitiu validar telas e regras cedo; o back passou nos mesmos casos |
 | Front e API na mesma origem (`rewrites`) | O cookie `httpOnly` do refresh funciona sem CORS complexo |
 | Access token em memória + refresh em cookie `httpOnly` | O JavaScript da página não consegue ler o refresh token (reduz o impacto de XSS) |
-| Refresh de uso único com rotação | Roubar um refresh token já usado não serve de nada |
+| Refresh de uso único com rotação e janela de 10 s | Roubar um refresh token já usado não serve de nada depois da janela; a janela evita deslogar quem recarrega a página rápido (o navegador abandona a resposta com o cookie novo) |
 | Pagamento atrás de `PaymentGateway` | Trocar por um provedor real sem mexer no restante |
 | Outbox no PostgreSQL em vez de fila externa | Sem Redis; o e-mail nasce na mesma transação do pedido e falha de envio não bloqueia nada |
 | SSE em vez de WebSocket | O fluxo é só do servidor para a tela, e o SSE é mais simples e atravessa proxies |
