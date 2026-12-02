@@ -21,10 +21,14 @@ describe('KitchenService.history', () => {
     const { repo, service } = setup([]);
     await service.history();
     expect(repo.find).toHaveBeenCalledWith({
-      where: {
-        status: In(['PRONTO', 'SAIU_PARA_ENTREGA', 'ENTREGUE', 'CANCELADO']),
-        paidAt: Not(IsNull()),
-      },
+      where: [
+        {
+          status: In(['SAIU_PARA_ENTREGA', 'ENTREGUE', 'CANCELADO']),
+          paidAt: Not(IsNull()),
+        },
+        // Retirada pronta ainda espera o cliente: fica na fila, não no histórico.
+        { status: 'PRONTO', fulfillment: 'ENTREGA', paidAt: Not(IsNull()) },
+      ],
       order: { statusChangedAt: 'DESC' },
       take: HISTORY_LIMIT,
     });
@@ -43,5 +47,23 @@ describe('KitchenService.history', () => {
     });
     expect(item).toHaveProperty('statusChangedAt');
     expect(item).not.toHaveProperty('address');
+  });
+});
+
+describe('KitchenService.list: retirada pronta espera o cliente na fila', () => {
+  it('traz pagos, em preparo e a retirada já pronta; entrega pronta é do entregador', async () => {
+    const repo = { find: vi.fn().mockResolvedValue([]) };
+    const service = new KitchenService(
+      fakeDb({ find: vi.fn().mockResolvedValue([]) }, repo),
+      {} as OrderLifecycle,
+    );
+    await service.list();
+    expect(repo.find).toHaveBeenCalledWith({
+      where: [
+        { status: In(['PAGO', 'EM_PREPARO']) },
+        { status: 'PRONTO', fulfillment: 'RETIRADA' },
+      ],
+      order: { paidAt: 'ASC' },
+    });
   });
 });

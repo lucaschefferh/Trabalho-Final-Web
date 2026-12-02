@@ -7,6 +7,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   ValidateNested,
@@ -42,6 +43,34 @@ export class ZoneDto {
   cepPrefix?: string;
 }
 
+// Endereço de retirada na loja.
+export class PickupDto {
+  @Matches(/^\d{5}-?\d{3}$/, { message: 'CEP de retirada inválido.' })
+  cep: string;
+
+  @IsString()
+  @MaxLength(100)
+  neighborhood: string;
+
+  @IsString()
+  @MaxLength(150)
+  street: string;
+
+  @IsString()
+  @MaxLength(20)
+  number: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  complement?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  instructions?: string;
+}
+
 export class DeliverySettingsDto {
   @IsInt({
     message: 'O valor mínimo para frete grátis deve ser em centavos inteiros.',
@@ -60,6 +89,12 @@ export class DeliverySettingsDto {
   @ValidateNested({ each: true })
   @Type(() => ZoneDto)
   zones: ZoneDto[];
+
+  // Opcional: quem não envia mantém o endereço de retirada como está.
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PickupDto)
+  pickup?: PickupDto;
 }
 
 export class OpeningHourDto {

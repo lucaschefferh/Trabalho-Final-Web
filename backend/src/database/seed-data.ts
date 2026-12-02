@@ -236,6 +236,17 @@ export const feeBands = [
 ];
 export const freeShippingMinCents = 8000;
 
+// Onde o cliente retira o pedido na loja. O admin edita em /admin/entrega.
+export const pickup = {
+  cep: '85892-000',
+  neighborhood: 'Centro',
+  street: 'Avenida Brasil',
+  number: '1000',
+  complement: null as string | null,
+  instructions: 'Retire no balcão e informe o número do pedido.' as
+    string | null,
+};
+
 // Aberto o dia todo, para a demonstração funcionar a qualquer hora. O admin edita em /admin/horarios.
 export const openingHours: OpeningHourView[] = Array.from(
   { length: 7 },

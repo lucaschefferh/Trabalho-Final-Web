@@ -15,7 +15,7 @@ import {
 } from '../models/index.js';
 import { toMenuItemView } from '../mappers/menu.mapper.js';
 import { PaymentGateway } from './payment.gateway.js';
-import { SettingsService } from './settings.service.js';
+import { pickupAddress, SettingsService } from './settings.service.js';
 import { toAddressView } from '../mappers/user.mapper.js';
 import type { PayDto, QuoteDto, ReviewDto } from '../dtos/order.dto.js';
 import {
@@ -35,6 +35,7 @@ import {
   unitPrice,
 } from '../rules/pricing.rules.js';
 import { validateReview } from '../rules/review.rules.js';
+import type { AddressView } from '../types/contract.js';
 
 class PaymentDeclined extends Error {}
 
@@ -81,7 +82,7 @@ export class OrdersService {
           customerName: customer.name.split(' ')[0],
           status: 'AGUARDANDO_PAGAMENTO',
           paymentStatus: 'PENDENTE',
-          address: toAddressView(address),
+          address,
           expiresAt: new Date(now.getTime() + ORDER_TTL_MS),
           statusChangedAt: now,
           createdAt: now,
@@ -233,11 +234,19 @@ export class OrdersService {
 
   // Monta o catálogo a partir do banco e calcula o total no servidor.
   private async price(m: EntityManager, user: User, dto: QuoteDto) {
-    const address = await m.findOneBy(Address, {
-      id: dto.addressId,
-      userId: user.id,
-    });
-    if (!address) throw new RuleError(422, 'Endereço inválido.');
+    // Retirada: o "endereço" do pedido é o da loja. Entrega: precisa ser um endereço do próprio cliente.
+    const fulfillment = dto.fulfillment ?? 'ENTREGA';
+    let address: AddressView;
+    if (fulfillment === 'RETIRADA') {
+      address = pickupAddress(await this.settings.pickup(m));
+    } else {
+      // Sem o id, o findOneBy ignoraria o filtro e devolveria um endereço qualquer do usuário.
+      const found = dto.addressId
+        ? await m.findOneBy(Address, { id: dto.addressId, userId: user.id })
+        : null;
+      if (!found) throw new RuleError(422, 'Endereço inválido.');
+      address = toAddressView(found);
+    }
     const items = (
       await m.findBy(MenuItem, { id: In(dto.lines.map((l) => l.itemId)) })
     ).map(toMenuItemView);
@@ -253,7 +262,7 @@ export class OrdersService {
       dto.lines,
       address.neighborhood,
       dto.couponCode,
-      { couponUsesByCustomer },
+      { couponUsesByCustomer, fulfillment },
     );
     return { quote: totals, items, address };
   }

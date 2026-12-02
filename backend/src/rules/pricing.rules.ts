@@ -1,5 +1,10 @@
 import { RuleError } from '../errors/rule-error.js';
-import type { MenuItemView, OrderLineInput, Quote } from '../types/contract.js';
+import type {
+  Fulfillment,
+  MenuItemView,
+  OrderLineInput,
+  Quote,
+} from '../types/contract.js';
 import { localDate } from '../utils/helpers.js';
 
 // Regras de preço, cupom e frete (contrato: frontend/mocks/pricing.spec.ts). Funções puras.
@@ -113,7 +118,11 @@ export function quote(
   lines: OrderLineInput[],
   neighborhood: string,
   couponCode?: string,
-  ctx: { couponUsesByCustomer?: number; now?: Date } = {},
+  ctx: {
+    couponUsesByCustomer?: number;
+    now?: Date;
+    fulfillment?: Fulfillment;
+  } = {},
 ): Quote {
   if (lines.length === 0) throw new RuleError(422, 'Carrinho vazio.');
 
@@ -142,6 +151,18 @@ export function quote(
     );
   }
 
+  // Retirada na loja: sem frete, sem zona de entrega e sem benefício de frete grátis (não há o que abater).
+  if (ctx.fulfillment === 'RETIRADA')
+    return {
+      fulfillment: 'RETIRADA',
+      subtotalCents: subtotal,
+      discountCents: discount,
+      deliveryFeeCents: 0,
+      freeShipping: false,
+      totalCents: subtotal - discount,
+      couponCode: coupon?.code,
+    };
+
   const zone = catalog.zones.find((z) => z.name === neighborhood);
   const band =
     zone &&
@@ -157,6 +178,7 @@ export function quote(
   const deliveryFeeCents = freeShipping ? 0 : band.feeCents;
 
   return {
+    fulfillment: 'ENTREGA',
     subtotalCents: subtotal,
     discountCents: discount,
     deliveryFeeCents,

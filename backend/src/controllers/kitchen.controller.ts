@@ -39,6 +39,17 @@ export class KitchenController {
     return this.kitchen.act('ready', user, id);
   }
 
+  @ApiOperation({
+    summary: 'Entrega o pedido de retirada ao cliente',
+    description:
+      'Só para pedidos de retirada que estão prontos. Pedido de entrega recebe 409: quem leva é o entregador.',
+  })
+  @Post(':id/handover')
+  @HttpCode(200)
+  handover(@CurrentUser() user: User, @Param('id') id: string) {
+    return this.kitchen.act('handover', user, id);
+  }
+
   @Post(':id/cancel')
   @HttpCode(200)
   cancel(@CurrentUser() user: User, @Param('id') id: string) {

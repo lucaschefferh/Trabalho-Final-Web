@@ -98,3 +98,18 @@ describe('DeliveriesService.queue: tudo do pedido, nada do cliente', () => {
     expect(manager.find).not.toHaveBeenCalled();
   });
 });
+
+describe('DeliveriesService.queue: retirada nunca chega ao entregador', () => {
+  it('só consulta pedidos prontos de entrega', async () => {
+    const repo = { find: vi.fn().mockResolvedValue([]) };
+    const service = new DeliveriesService(
+      fakeDb({ find: vi.fn().mockResolvedValue([]) }, repo),
+      {} as OrderLifecycle,
+    );
+    await service.queue();
+    expect(repo.find).toHaveBeenCalledWith({
+      where: { status: 'PRONTO', fulfillment: 'ENTREGA' },
+      order: { readyAt: 'ASC' },
+    });
+  });
+});

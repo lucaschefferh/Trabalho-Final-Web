@@ -16,6 +16,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  FULFILLMENTS,
+  type Fulfillment,
   ORDER_STATUSES,
   type OrderStatus,
   type PaymentMethod,
@@ -63,8 +65,15 @@ export class QuoteDto {
   @Type(() => OrderLineDto)
   lines: OrderLineDto[];
 
+  // Sem o campo, vale ENTREGA (compatível com quem já chamava a API assim).
+  @IsOptional()
+  @IsIn(FULFILLMENTS, { message: 'Escolha entrega ou retirada.' })
+  fulfillment?: Fulfillment;
+
+  // Na retirada não há endereço do cliente.
+  @ValidateIf((o: QuoteDto) => o.fulfillment !== 'RETIRADA')
   @IsString({ message: 'Endereço inválido.' })
-  addressId: string;
+  addressId?: string;
 
   @IsOptional()
   @IsString()

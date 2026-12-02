@@ -45,6 +45,7 @@ const ROUTES: [string, string, Role[] | null][] = [
   ['GET', '/kitchen/orders/history', K],
   ['POST', '/kitchen/orders/{id}/start', K],
   ['POST', '/kitchen/orders/{id}/ready', K],
+  ['POST', '/kitchen/orders/{id}/handover', K],
   ['POST', '/kitchen/orders/{id}/cancel', K],
 
   ['GET', '/deliveries/queue', E],

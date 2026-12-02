@@ -89,3 +89,33 @@ describe('MockPaymentGateway', () => {
     ).resolves.toMatchObject({ approved: false });
   });
 });
+
+describe('validateDelivery: endereço de retirada', () => {
+  const base = {
+    freeShippingMinCents: 8000,
+    bands: [{ upToKm: 2, feeCents: 500 }],
+    zones: [],
+  };
+  const pickup = {
+    cep: '85892-000',
+    neighborhood: 'Centro',
+    street: 'Avenida Brasil',
+    number: '1000',
+  };
+
+  it('é opcional e aceita um endereço completo', () => {
+    expect(validateDelivery(base)).toBeNull();
+    expect(validateDelivery({ ...base, pickup })).toBeNull();
+  });
+
+  it('recusa rua, número ou bairro em branco', () => {
+    for (const patch of [
+      { street: ' ' },
+      { number: '' },
+      { neighborhood: '  ' },
+    ])
+      expect(
+        validateDelivery({ ...base, pickup: { ...pickup, ...patch } }),
+      ).toMatch(/retirada/);
+  });
+});

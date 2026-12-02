@@ -55,6 +55,12 @@ export async function seed(db: DataSource, { reset = false } = {}) {
     await m.insert(StoreSettings, {
       id: 1,
       freeShippingMinCents: data.freeShippingMinCents,
+      pickupCep: data.pickup.cep,
+      pickupNeighborhood: data.pickup.neighborhood,
+      pickupStreet: data.pickup.street,
+      pickupNumber: data.pickup.number,
+      pickupComplement: data.pickup.complement,
+      pickupInstructions: data.pickup.instructions,
     });
     await m.insert(
       OpeningHour,

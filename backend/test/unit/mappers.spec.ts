@@ -3,6 +3,7 @@ import {
   toAssignedView,
   toKitchenHistoryView,
   toKitchenView,
+  toOrderView,
   toQueueView,
 } from '../../src/mappers/order.mapper.js';
 import { toUserView } from '../../src/mappers/user.mapper.js';
@@ -84,5 +85,27 @@ describe('mappers', () => {
   it('admin e perfil não vazam dados sensíveis', () => {
     expect(toAdminView(details)).not.toHaveProperty('address');
     expect(toUserView(user())).not.toHaveProperty('passwordHash');
+  });
+  it('a forma de atendimento chega ao cliente, à cozinha e ao admin, e a retirada leva o endereço da loja', () => {
+    const retirada = {
+      ...details,
+      order: order({
+        fulfillment: 'RETIRADA',
+        address: {
+          id: '',
+          cep: '85892-000',
+          neighborhood: 'Centro',
+          street: 'Avenida Brasil',
+          number: '1000',
+        },
+      }),
+    };
+    expect(toOrderView(retirada)).toMatchObject({
+      fulfillment: 'RETIRADA',
+      address: { street: 'Avenida Brasil' },
+    });
+    expect(toKitchenView(retirada).fulfillment).toBe('RETIRADA');
+    expect(toAdminView(retirada).fulfillment).toBe('RETIRADA');
+    expect(toKitchenView(details).fulfillment).toBe('ENTREGA'); // padrão
   });
 });

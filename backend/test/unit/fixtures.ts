@@ -22,6 +22,7 @@ export const order = (patch: Partial<Order> = {}): Order => ({
   customerName: 'Cliente',
   courierId: null,
   courierName: null,
+  fulfillment: 'ENTREGA',
   status: 'PAGO',
   paymentStatus: 'APROVADO',
   subtotalCents: 2800,

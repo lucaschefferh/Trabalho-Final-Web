@@ -84,7 +84,7 @@ export class OrderLifecycle {
     changes: Partial<Order> = {},
   ) {
     const from = order.status;
-    if (!canTransition(from, to, actor.kind))
+    if (!canTransition(from, to, actor.kind, order.fulfillment))
       throw new RuleError(
         409,
         'Este pedido mudou de situação. A lista foi atualizada.',
@@ -121,7 +121,8 @@ export class OrderLifecycle {
         data: { orderId: order.id },
         roles: ['COZINHEIRO', 'ADMIN'],
       });
-    if (to === 'PRONTO')
+    // Retirada não passa pelo entregador: só pedido de entrega entra na fila dele.
+    if (to === 'PRONTO' && order.fulfillment === 'ENTREGA')
       tx.emit({
         type: 'order.ready',
         data: { orderId: order.id },
@@ -131,7 +132,9 @@ export class OrderLifecycle {
 
   // Pedido já pago devolve estoque, libera o cupom e estorna; não pago não tem o que devolver.
   async cancel(tx: Tx, order: Order, actor: Actor) {
-    if (!canTransition(order.status, 'CANCELADO', actor.kind))
+    if (
+      !canTransition(order.status, 'CANCELADO', actor.kind, order.fulfillment)
+    )
       throw new RuleError(409, 'Este pedido já mudou de situação.');
     const changes: Partial<Order> = { expiresAt: null };
     if (order.status !== 'AGUARDANDO_PAGAMENTO') {
