@@ -44,8 +44,11 @@ Um endpoint `text/event-stream` por perfil. **O `EventSource` não aceita header
 |---|---|---|
 | POST | `/auth/register`, `/auth/confirm-email`, `/auth/resend-confirmation`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password` | — |
 | GET | `/me` | autenticado |
+| PATCH | `/me` | CLIENTE; `{ name?, phone? }`; o e-mail não pode ser alterado; devolve o usuário |
+| PUT | `/me/password` | CLIENTE; `{ currentPassword, newPassword }`; `204`; `400` com senha atual incorreta ou nova igual à atual; encerra todas as sessões e envia e-mail de aviso |
 | DELETE | `/me` | CLIENTE; `409` com pedido ativo; anonimiza |
 | GET, POST | `/me/addresses` | CLIENTE |
+| PUT, DELETE | `/me/addresses/:id` | CLIENTE; `404` se não existir ou for de outro usuário; pedidos já feitos guardam uma cópia e não mudam |
 
 ### Cliente
 | Método | Rota | Regras |
@@ -57,10 +60,11 @@ Um endpoint `text/event-stream` por perfil. **O `EventSource` não aceita header
 | POST | `/orders/:id/reviews` | **RF9.** Corpo `{ target: 'ORDER'\|'COURIER', rating: 1–5 inteiro, comment? ≤ 300 }`. `409` antes de `ENTREGUE`; `409` se já existe avaliação desse alvo (uma de cada tipo por pedido); `409` para `COURIER` sem entregador; `422` para nota/comentário inválidos. Devolve o pedido, com `reviews` |
 | GET | `/orders`, `/orders/:id` | só os dele; `reviews` traz as avaliações já feitas |
 
-### Cozinha (COZINHEIRO) — visão sem dados pessoais do cliente
+### Cozinha (COZINHEIRO) — só o primeiro nome do cliente; nunca endereço nem telefone
 | Método | Rota | Transição |
 |---|---|---|
-| GET | `/kitchen/orders` | `PAGO` e `EM_PREPARO`, em ordem de pagamento |
+| GET | `/kitchen/orders` | `PAGO` e `EM_PREPARO`, em ordem de pagamento; cada pedido traz `customerName` (primeiro nome) |
+| GET | `/kitchen/orders/history` | histórico: os **últimos 20** pedidos que saíram da fila (`PRONTO`, `SAIU_PARA_ENTREGA`, `ENTREGUE`, `CANCELADO`), do mais recente para o mais antigo; só pedidos que foram pagos; traz `statusChangedAt` |
 | POST | `/kitchen/orders/:id/start` | `PAGO → EM_PREPARO` |
 | POST | `/kitchen/orders/:id/ready` | `EM_PREPARO → PRONTO` |
 | POST | `/kitchen/orders/:id/cancel` | até `PRONTO`, com estorno |
@@ -70,8 +74,8 @@ Transição fora do estado esperado: `409` "Este pedido mudou de situação."
 ### Entregas (ENTREGADOR)
 | Método | Rota | Regras |
 |---|---|---|
-| GET | `/deliveries/queue` | `PRONTO`; **só o bairro**, sem endereço completo nem nome |
-| GET | `/deliveries/mine` | `SAIU_PARA_ENTREGA` e `ENTREGUE` dele; aqui sim endereço e primeiro nome |
+| GET | `/deliveries/queue` | `PRONTO`; tudo sobre o pedido (itens com opções e observações, `subtotalCents`, `discountCents`, `deliveryFeeCents`, `freeShipping`, `totalCents`, `couponCode`, `paymentMethod`, `paidAt`, `history`), mas do cliente **só o bairro**: sem endereço completo, nome nem telefone |
+| GET | `/deliveries/mine` | `SAIU_PARA_ENTREGA` e `ENTREGUE` dele; aqui sim endereço e primeiro nome; `customerPhone` (telefone do cliente, para contato em caso de incidente) **só enquanto a entrega está em andamento** (`SAIU_PARA_ENTREGA`), nunca na fila nem depois de entregue |
 | POST | `/deliveries/:id/accept` | **concorrência**: `UPDATE … WHERE status='PRONTO'`; quem perde recebe `409` "já foi aceito por outro entregador" |
 | POST | `/deliveries/:id/deliver` | só o entregador atribuído |
 
@@ -92,7 +96,7 @@ Transição fora do estado esperado: `409` "Este pedido mudou de situação."
 ## Regras de preço, cupom, frete, horário e avaliação (cobertas por `pricing.spec.ts`, `hours.spec.ts` e `reviews.spec.ts`)
 
 1. Preço da unidade = item + escolhas pagas + adicionais; total = Σ unidade × qtd.
-2. Cupom: `ativo`, dentro de `startsAt`…`expiresAt` (**vale até o fim do último dia**), usos totais e **por cliente** (contados nos pagamentos aprovados), pedido mínimo, um por pedido.
+2. Cupom: `ativo`, já iniciado (`startsAt`); a data final `expiresAt` **não bloqueia o uso**, cupom vencido ainda é aceito, usos totais e **por cliente** (contados nos pagamentos aprovados), pedido mínimo, um por pedido.
 3. Desconto percentual incide **só sobre os itens**, com teto opcional; nunca deixa o total dos itens negativo.
 4. Frete grátis: subtotal **após o desconto** ≥ `freeShippingMinCents`, ou cupom com frete grátis.
 5. Taxa: bairro → km → primeira faixa com `km <= upToKm`; além da última faixa: `422` "Não entregamos neste endereço."
