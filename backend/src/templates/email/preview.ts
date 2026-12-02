@@ -41,6 +41,7 @@ const examples: Record<string, EmailContent> = {
     `${app}/confirmar-email`,
   ),
   senha: messages.passwordReset(`${app}/redefinir-senha?token=exemplo`),
+  'senha-alterada': messages.passwordChanged('Maria', `${app}/login`),
   'pedido-pago': messages.orderPaid(order),
   'saiu-para-entrega': messages.orderOnTheWay(order),
   entregue: messages.orderDelivered(order),

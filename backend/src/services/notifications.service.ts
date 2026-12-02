@@ -42,6 +42,14 @@ export class NotificationsService {
     );
   }
 
+  passwordChanged(m: EntityManager, user: User) {
+    return this.enqueue(
+      m,
+      user.email,
+      messages.passwordChanged(user.name, this.link('/login')),
+    );
+  }
+
   async orderStatus(m: EntityManager, order: Order) {
     const template = ORDER_MAIL[order.status];
     if (!template) return;

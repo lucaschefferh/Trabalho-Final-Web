@@ -80,4 +80,13 @@ describe('e-mails', () => {
     expect(mail.text).toContain('Seu código: 482913');
     expect(mail.html).not.toContain('token=');
   });
+
+  it('e-mail de senha alterada avisa o que fazer se não foi o usuário', () => {
+    const mail = renderEmail(
+      messages.passwordChanged('Maria', 'http://app/login'),
+    );
+    expect(mail.text).toContain('Maria');
+    expect(mail.text).toContain('Se não foi você');
+    expect(mail.html).toContain('http://app/login');
+  });
 });

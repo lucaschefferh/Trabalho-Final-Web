@@ -25,9 +25,13 @@ const ROUTES: [string, string, Role[] | null][] = [
   ['POST', '/auth/reset-password', PUBLIC],
 
   ['GET', '/me', ALL],
+  ['PATCH', '/me', C],
+  ['PUT', '/me/password', C],
   ['DELETE', '/me', C],
   ['GET', '/me/addresses', C],
   ['POST', '/me/addresses', C],
+  ['PUT', '/me/addresses/{id}', C],
+  ['DELETE', '/me/addresses/{id}', C],
 
   ['POST', '/orders/quote', C],
   ['POST', '/orders', C],
