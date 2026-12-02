@@ -9,12 +9,14 @@ import { authService } from '@/lib/services'
 import { forgotSchema } from '@/schemas/auth'
 import type { z } from 'zod'
 import { ErrorBox, Field } from '../_components/ui'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 type ForgotForm = z.infer<typeof forgotSchema>
 
 export default function EsqueciSenhaPage() {
-  const { register, handleSubmit, formState: { errors } } = useForm<ForgotForm>({ resolver: zodResolver(forgotSchema) })
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<ForgotForm>({ resolver: zodResolver(forgotSchema) })
   const m = useMutation({ mutationFn: (v: ForgotForm) => authService.forgotPassword(v.email) })
+  useClearErrorOnEdit(watch, [m])
   return (
     <AuthLayout>
     <form className="" noValidate onSubmit={handleSubmit((v) => m.mutate(v))}>

@@ -11,13 +11,15 @@ import type { z } from 'zod'
 import { authService } from '@/lib/services'
 import { resetSchema } from '@/schemas/auth'
 import { ErrorBox, Field, PasswordInput } from '../_components/ui'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 type ResetForm = z.infer<typeof resetSchema>
 
 function ResetContent() {
   const token = useSearchParams().get('token') ?? ''
-  const { register, handleSubmit, formState: { errors } } = useForm<ResetForm>({ resolver: zodResolver(resetSchema) })
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<ResetForm>({ resolver: zodResolver(resetSchema) })
   const m = useMutation({ mutationFn: (v: ResetForm) => authService.resetPassword(token, v.password) })
+  useClearErrorOnEdit(watch, [m])
   return (
     <AuthLayout>
     <form className="" noValidate onSubmit={handleSubmit((v) => m.mutate(v))}>

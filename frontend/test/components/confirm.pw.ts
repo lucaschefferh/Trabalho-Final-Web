@@ -34,3 +34,23 @@ test('reenvio fica bloqueado logo depois de um envio', async ({ mount }) => {
   const c = await mount('confirm/Codigo', { justSent: true })
   await expect(c.getByRole('button', { name: /reenvie em \d+s/ })).toBeDisabled()
 })
+
+test('o erro da API some quando a pessoa edita o e-mail ou digita o código', async ({ mount, page }) => {
+  await page.route('**/api/auth/confirm-email', (route) =>
+    route.fulfill({ status: 400, json: { statusCode: 400, message: 'Código inválido ou expirado.', error: 'Bad Request' } }))
+  const c = await mount('confirm/Codigo')
+  const code = c.getByLabel('Código de 6 números')
+  const submit = c.getByRole('button', { name: 'Confirmar e-mail' })
+
+  await code.fill('000000')
+  await submit.click()
+  await expect(c.getByRole('alert')).toHaveText('Código inválido ou expirado.')
+  await code.pressSequentially('1') // o campo foi limpo pelo erro; digitar de novo apaga a mensagem
+  await expect(c.getByText('Código inválido ou expirado.')).toHaveCount(0)
+
+  await code.fill('111111')
+  await submit.click()
+  await expect(c.getByRole('alert')).toHaveText('Código inválido ou expirado.')
+  await c.getByLabel('E-mail do cadastro').press('x')
+  await expect(c.getByText('Código inválido ou expirado.')).toHaveCount(0)
+})

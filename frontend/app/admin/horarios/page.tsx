@@ -14,7 +14,7 @@ function Editor({ initial }: { initial: OpeningHour[] }) {
   const status = useQuery({ queryKey: ['store-status'], queryFn: storeService.status })
   const [hours, setHours] = useState(initial)
   const [saved, setSaved] = useState(false)
-  const set = (day: number, patch: Partial<OpeningHour>) => { setHours((hs) => hs.map((h) => (h.day === day ? { ...h, ...patch } : h))); setSaved(false) }
+  const set = (day: number, patch: Partial<OpeningHour>) => { setHours((hs) => hs.map((h) => (h.day === day ? { ...h, ...patch } : h))); setSaved(false); save.reset() }
   const save = useMutation({
     mutationFn: () => adminService.saveHours(hours),
     onSuccess: () => { setSaved(true); qc.invalidateQueries({ queryKey: ['admin'] }); qc.invalidateQueries({ queryKey: ['store-status'] }) },

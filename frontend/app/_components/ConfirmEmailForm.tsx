@@ -9,12 +9,13 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { authService } from '@/lib/services'
 import { type ConfirmForm, confirmSchema } from '@/schemas/auth'
 import { ErrorBox, Field } from './ui'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 const RESEND_SECONDS = 60 // mesmo intervalo mínimo do servidor
 
 // E-mail + código de 6 números recebido por e-mail. `justSent`: um código acabou de sair.
 export function ConfirmEmailForm({ initialEmail, justSent, onConfirmed }: { initialEmail: string; justSent: boolean; onConfirmed: () => void }) {
-  const { register, control, handleSubmit, getValues, trigger, resetField, formState: { errors } } = useForm<ConfirmForm>({
+  const { register, control, handleSubmit, getValues, trigger, resetField, watch, formState: { errors } } = useForm<ConfirmForm>({
     resolver: zodResolver(confirmSchema), defaultValues: { email: initialEmail, code: '' },
   })
   const [wait, setWait] = useState(justSent ? RESEND_SECONDS : 0)
@@ -33,6 +34,7 @@ export function ConfirmEmailForm({ initialEmail, justSent, onConfirmed }: { init
     mutationFn: (email: string) => authService.resendConfirmation(email),
     onSuccess: () => { setWait(RESEND_SECONDS); resetField('code'); confirm.reset() },
   })
+  useClearErrorOnEdit(watch, [confirm, resend])
 
   return (
     <form noValidate onSubmit={handleSubmit((f) => { resend.reset(); confirm.mutate(f) })}>

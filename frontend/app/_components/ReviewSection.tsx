@@ -8,15 +8,17 @@ import { ordersService } from '@/lib/services'
 import type { Order, ReviewTarget } from '@/lib/types'
 import { type ReviewForm, reviewSchema } from '@/schemas/review'
 import { ErrorBox, Stars } from './ui'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 function ReviewCard({ order, target, title, hint, icon }: { order: Order; target: ReviewTarget; title: string; hint: string; icon: React.ReactNode }) {
   const qc = useQueryClient()
   const done = order.reviews.find((r) => r.target === target)
-  const { control, register, handleSubmit, formState: { errors } } = useForm<ReviewForm>({ resolver: zodResolver(reviewSchema), defaultValues: { comment: '' } })
+  const { control, register, handleSubmit, watch, formState: { errors } } = useForm<ReviewForm>({ resolver: zodResolver(reviewSchema), defaultValues: { comment: '' } })
   const send = useMutation({
     mutationFn: (f: ReviewForm) => ordersService.review(order.id, { target, rating: f.rating, comment: f.comment || undefined }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['orders'] }), // em erro (ex.: já avaliado em outra aba) a tela se corrige
   })
+  useClearErrorOnEdit(watch, [send])
 
   return (
     <section className="card !mb-0" aria-label={title}>

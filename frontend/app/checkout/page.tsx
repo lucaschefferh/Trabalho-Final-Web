@@ -15,6 +15,7 @@ import { ErrorBox, Field, Photo } from '../_components/ui'
 import { PayForm } from '../_components/PayForm'
 import { useAuth } from '../_providers/auth'
 import { useCart } from '../_providers/cart'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 // Erro lançado só quando o pedido JÁ foi criado mas o pagamento falhou: leva o id para a tela do pedido.
 class PayFailed extends Error { constructor(public orderId: string) { super('pagamento'); this.name = 'PayFailed' } }
@@ -52,6 +53,7 @@ export default function CheckoutPage() {
     mutationFn: (a: AddressForm) => meService.addAddress(a),
     onSuccess: (a) => { qc.invalidateQueries({ queryKey: ['addresses'] }); setPickedId(a.id); setAdding(false); addrForm.reset() },
   })
+  useClearErrorOnEdit(addrForm.watch, [addAddr])
 
   const place = useMutation({
     mutationFn: async () => {

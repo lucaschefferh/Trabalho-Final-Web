@@ -12,6 +12,7 @@ import { type CouponForm, couponSchema } from '@/schemas/admin'
 import { Modal } from '../../_components/Modal'
 import { ErrorBox, Field } from '../../_components/ui'
 import { useConfirm } from '../../_providers/confirm'
+import { useClearErrorOnEdit } from '@/hooks/useClearErrorOnEdit'
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 const situation = (c: Coupon) => {
@@ -28,7 +29,7 @@ const describe = (c: Coupon) => [
 
 function CouponEditor({ coupon, onClose }: { coupon?: Coupon; onClose: () => void }) {
   const qc = useQueryClient()
-  const { register, handleSubmit, control, formState: { errors } } = useForm<CouponForm>({
+  const { register, handleSubmit, control, watch, formState: { errors } } = useForm<CouponForm>({
     resolver: zodResolver(couponSchema),
     defaultValues: coupon ? {
       code: coupon.code, kind: coupon.kind, value: coupon.kind === 'FIXED' ? toReais(coupon.value) : coupon.value, cap: coupon.capCents ? toReais(coupon.capCents) : undefined,
@@ -48,6 +49,7 @@ function CouponEditor({ coupon, onClose }: { coupon?: Coupon; onClose: () => voi
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin'] }); onClose() },
   })
+  useClearErrorOnEdit(watch, [save])
 
   return (
     <Modal title={coupon ? `Editar cupom ${coupon.code}` : 'Novo cupom'} onClose={onClose}
